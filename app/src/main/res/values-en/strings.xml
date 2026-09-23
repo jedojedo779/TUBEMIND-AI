@@ -1,0 +1,102 @@
+<resources>
+    <string name="app_name">Batch Episode Downloader</string>
+    <string name="nav_analyze">تحليل</string>
+    <string name="nav_downloads">التنزيلات</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Home / Analyze -->
+    <string name="home_hero_title">تنزيل الحلقات دفعة واحدة</string>
+    <string name="home_hero_subtitle">افحص صفحات الويب ومصادر البودكاست وأرشيفات الفيديو العامة المسموح بها لتنزيل الحلقات بسهولة.</string>
+    <string name="url_input_hint">أدخل رابط صفحة أو مصدر مسموح</string>
+    <string name="btn_analyze">تحليل الرابط</string>
+    <string name="btn_analyzing">جارٍ تحليل الرابط…</string>
+    <string name="sample_sources_header">نماذج مسموح بها</string>
+    <string name="legal_disclaimer">تنبيه: يحترم التطبيق حقوق أصحاب المحتوى، ويكتشف وينزّل المحتوى من المصادر العامة المصرح بها فقط.</string>
+    <string name="clear_url">مسح الرابط</string>
+    <string name="paste_url">لصق من الحافظة</string>
+
+    <!-- Direct Video Detection -->
+    <string name="direct_video_detected_title">رابط فيديو مباشر (حلقة واحدة)</string>
+    <string name="direct_video_badge">فيديو مباشر</string>
+    <string name="direct_video_file_name_label">اسم الملف</string>
+    <string name="direct_video_file_size_label">الحجم المتوقع</string>
+    <string name="btn_download_direct_video">تنزيل هذا الفيديو الآن</string>
+    <string name="btn_view_in_episodes">عرض في شاشة الحلقات</string>
+    <string name="direct_video_ready_hint">تم التعرف على ملف فيديو مباشر. يمكنك تنزيله فوراً كحلقة واحدة أو استعراضه في قائمة الحلقات.</string>
+    <string name="sample_direct_video_title">فيديو مباشر MP4 تجريبي</string>
+    <string name="sample_direct_video_desc">رابط مباشر لملف فيديو MP4 مفتوح المصدر</string>
+
+    <!-- Episodes Screen -->
+    <string name="episodes_screen_title">الحلقات</string>
+    <string name="analysis_detected_header">الحلقات المكتشفة</string>
+    <string name="source_series_label">المصدر / المسلسل</string>
+    <string name="detected_episodes_count">تم اكتشاف %1$d حلقة</string>
+    <string name="btn_select_all">تحديد الكل</string>
+    <string name="btn_deselect_all">إلغاء تحديد الكل</string>
+    <string name="btn_download_selected">تنزيل المحدد (%1$d حلقة • %2$s)</string>
+    <string name="btn_download_selected_plain">تنزيل المحدد</string>
+    <string name="selected_count">تم تحديد %1$d من أصل %2$d حلقة</string>
+    <string name="no_episodes_found">لم يتم العثور على أي حلقات في هذا الرابط. يرجى التأكد من الرابط أو اختيار أحد النماذج المسموح بها.</string>
+    <string name="status_ready_to_queue">جاهز للإضافة إلى طابور التنزيل</string>
+    <string name="btn_back">رجوع</string>
+
+    <!-- Downloads -->
+    <string name="downloads_title">التنزيلات</string>
+    <string name="tab_all">الكل (%1$d)</string>
+    <string name="tab_active">يعمل حاليًا (%1$d)</string>
+    <string name="tab_completed">المكتملة (%1$d)</string>
+    <string name="tab_failed">فشلت (%1$d)</string>
+    <string name="btn_pause_all">إيقاف مؤقت للكل</string>
+    <string name="btn_resume_all">استئناف الكل</string>
+    <string name="btn_clear_completed">مسح المكتمل</string>
+    <string name="btn_retry_failed">إعادة محاولة الفاشلة</string>
+    <string name="no_downloads_yet">لا توجد أي تنزيلات هنا حالياً.</string>
+    <string name="status_queued">في الانتظار</string>
+    <string name="status_downloading">جارٍ التنزيل…</string>
+    <string name="status_paused">موقوف مؤقتاً</string>
+    <string name="status_completed">تم التنزيل بنجاح</string>
+    <string name="status_failed">فشل التنزيل</string>
+    <string name="status_cancelled">تم الإلغاء</string>
+    <string name="btn_pause_download">إيقاف التنزيل مؤقتاً</string>
+    <string name="btn_resume_download">استئناف التنزيل</string>
+    <string name="btn_retry_download">إعادة محاولة التنزيل</string>
+    <string name="btn_cancel_download">إلغاء التنزيل</string>
+    <string name="btn_delete_task">حذف مهمة التنزيل</string>
+
+    <!-- Library -->
+    <string name="library_title">المكتبة</string>
+    <string name="library_empty_title">المكتبة فارغة حالياً</string>
+    <string name="library_empty_subtitle">الحلقات التي يتم تنزيلها تترتب هنا تلقائياً حسب المسلسل والموسم لتشغيلها دون الحاجة لاتصال بالإنترنت.</string>
+    <string name="btn_play">تشغيل الحلقة</string>
+    <string name="btn_share">مشاركة الملف</string>
+    <string name="btn_delete">حذف الملف</string>
+    <string name="season_format">الموسم %1$d</string>
+    <string name="episodes_count">%1$d حلقة</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="pref_download_folder">مجلد حفظ الحلقات</string>
+    <string name="pref_download_folder_desc">مسار حفظ الملفات: الأفلام/الحلقات</string>
+    <string name="pref_max_downloads">الحد الأقصى للتنزيلات في نفس الوقت</string>
+    <string name="pref_max_downloads_desc">الحلقات الزائدة ستنتظر في طابور التنزيل حتى تكتمل إحدى الحلقات</string>
+    <string name="pref_wifi_only">التنزيل عبر شبكة Wi-Fi فقط</string>
+    <string name="pref_wifi_only_desc">إيقاف التنزيل مؤقتاً تلقائياً عند استخدام باقة الهاتف لتوفير البيانات</string>
+    <string name="pref_notifications">إشعارات التنزيل</string>
+    <string name="pref_notifications_desc">إظهار تقدم التنزيل وتنبيهك فور اكتمال تحميل الحلقة</string>
+    <string name="pref_floating_overlay">مساعد الزر العائم للروابط</string>
+    <string name="pref_floating_overlay_desc">إظهار زر عائم لاكتشاف روابط الحلقات من التطبيقات الأخرى</string>
+    <string name="pref_language">لغة واجهة التطبيق</string>
+    <string name="pref_language_desc">اختر اللغة المفضلة للواجهة</string>
+    <string name="language_system">حسب لغة الجهاز</string>
+    <string name="language_en">الإنجليزية</string>
+    <string name="language_ar">العربية (افتراضي)</string>
+    <string name="btn_grant_overlay">تفعيل إذن الظهور فوق التطبيقات الأخرى</string>
+    <string name="version_info">Batch Episode Downloader • إصدار 1.0.0 • بنية معمارية أصلية</string>
+
+    <!-- Toasts & Errors -->
+    <string name="error_file_not_found">الملف غير موجود على وحدة التخزين أو تم حذفه</string>
+    <string name="error_cannot_play">تعذر فتح مشغل الفيديو: %1$s</string>
+    <string name="error_cannot_share">تعذر مشاركة الملف: %1$s</string>
+    <string name="error_analysis">حدث خطأ أثناء فحص الرابط: %1$s</string>
+</resources>
