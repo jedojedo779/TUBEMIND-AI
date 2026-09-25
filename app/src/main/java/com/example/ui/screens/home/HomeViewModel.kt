@@ -214,7 +214,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 title = episode.name?.takeIf { it.isNotBlank() } ?: "حلقة ${episode.number ?: 0}",
                                 seriesName = show.name ?: "مسلسل",
                                 seasonNumber = episode.season ?: 1,
-                                downloadUrl = "tvmaze://show/${show.id}/episode/${episode.id}",
+                                downloadUrl = "",
                                 fileSizeFormatted = "بيانات تعريفية فقط",
                                 fileSizeBytes = 0L,
                                 duration = episode.airdate ?: "غير محدد",
@@ -431,7 +431,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     selectedEpisodeIds = setOf(episode.id),
                     seriesTitle = "فيديو مباشر",
                     statusMessage = null,
-                    directVideoInfo = directInfo
+                    directVideoInfo = directInfo,
+                    isTvMazeMetadata = false
                 )
 
                 onSuccess?.invoke()
@@ -454,7 +455,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 selectedEpisodeIds = allIds,
                 seriesTitle = seriesName,
                 statusMessage = null,
-                directVideoInfo = null
+                directVideoInfo = null,
+                isTvMazeMetadata = false
             )
 
             onSuccess?.invoke()
@@ -481,7 +483,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun downloadDirectVideo(onComplete: () -> Unit) {
-        val info = _uiState.value.directVideoInfo
+        val state = _uiState.value
+        if (state.isTvMazeMetadata) return
+
+        val info = state.directVideoInfo
         if (info != null) {
             downloadManager.enqueueEpisodes(listOf(info.episode))
             onComplete()
@@ -492,6 +497,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun downloadSelectedEpisodes(onComplete: () -> Unit) {
         val state = _uiState.value
+        if (state.isTvMazeMetadata) return
+
         val toDownload = if (state.selectedEpisodeIds.isNotEmpty()) {
             state.detectedEpisodes.filter { state.selectedEpisodeIds.contains(it.id) }
         } else {
