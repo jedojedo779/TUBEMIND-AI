@@ -7,6 +7,9 @@ import com.example.EpisodeDownloaderApp
 import com.example.data.model.Episode
 import com.example.data.network.EpisodeExtractor
 import com.example.data.network.SampleSource
+import com.squareup.moshi.Json
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +17,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import retrofit2.Call
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
+import retrofit2.http.GET
+import retrofit2.http.Path
+import retrofit2.http.Query
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.absoluteValue
@@ -27,6 +37,33 @@ data class DirectVideoInfo(
     val episode: Episode
 )
 
+data class TvMazeImage(
+    val medium: String? = null,
+    val original: String? = null
+)
+
+data class TvMazeShow(
+    val id: Int,
+    val name: String? = null,
+    @Json(name = "image") val image: TvMazeImage? = null,
+    val premiered: String? = null,
+    val language: String? = null,
+    val genres: List<String>? = emptyList()
+)
+
+data class TvMazeSearchResult(
+    val show: TvMazeShow
+)
+
+data class TvMazeEpisode(
+    val id: Int,
+    val season: Int? = null,
+    val number: Int? = null,
+    val name: String? = null,
+    val airdate: String? = null,
+    @Json(name = "image") val image: TvMazeImage? = null
+)
+
 data class HomeUiState(
     val urlInput: String = "https://archive.org/details/documentary_open_series",
     val isAnalyzing: Boolean = false,
@@ -34,7 +71,13 @@ data class HomeUiState(
     val selectedEpisodeIds: Set<String> = emptySet(),
     val statusMessage: String? = null,
     val seriesTitle: String? = null,
-    val directVideoInfo: DirectVideoInfo? = null
+    val directVideoInfo: DirectVideoInfo? = null,
+    val tvMazeQuery: String = "",
+    val isTvMazeSearching: Boolean = false,
+    val tvMazeResults: List<TvMazeSearchResult> = emptyList(),
+    val tvMazeError: String? = null,
+    val selectedTvMazeShowId: Int? = null,
+    val isTvMazeMetadata: Boolean = false
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -51,6 +94,169 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
+
+    private interface TvMazeApi {
+        @GET("search/shows")
+        fun searchShows(@Query("q") query: String): Call<List<TvMazeSearchResult>>
+
+        @GET("shows/{id}/episodes")
+        fun getEpisodes(@Path("id") showId: Int): Call<List<TvMazeEpisode>>
+    }
+
+    private val moshi = Moshi.Builder()
+        .add(KotlinJsonAdapterFactory())
+        .build()
+
+    private val tvMazeApi: TvMazeApi = Retrofit.Builder()
+        .baseUrl("https://api.tvmaze.com/")
+        .client(
+            OkHttpClient.Builder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .build()
+        )
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+        .create(TvMazeApi::class.java)
+
+    fun onTvMazeQueryChanged(newQuery: String) {
+        _uiState.value = _uiState.value.copy(
+            tvMazeQuery = newQuery,
+            tvMazeError = null
+        )
+    }
+
+    fun searchTvMaze() {
+        val query = _uiState.value.tvMazeQuery.trim()
+        if (query.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                isTvMazeSearching = false,
+                tvMazeError = "اكتب اسم المسلسل أولًا",
+                tvMazeResults = emptyList()
+            )
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(
+            isTvMazeSearching = true,
+            tvMazeError = null,
+            tvMazeResults = emptyList(),
+            selectedTvMazeShowId = null,
+            isTvMazeMetadata = false
+        )
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val response = tvMazeApi.searchShows(query).execute()
+                if (response.isSuccessful) {
+                    val results = response.body().orEmpty()
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeResults = results,
+                        tvMazeError = if (results.isEmpty()) "لم توجد نتائج لهذا الاسم." else null,
+                        isTvMazeMetadata = false
+                    )
+                } else if (response.code() == 429) {
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError = "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError = "حدث خطأ في البحث (${response.code()})."
+                    )
+                }
+            } catch (_: IOException) {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError = "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
+                )
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError = "تعذر تنفيذ البحث. حاول مرة أخرى."
+                )
+            }
+        }
+    }
+
+    fun retryTvMaze() {
+        searchTvMaze()
+    }
+
+    fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
+        val show = showResult.show
+        if (show.id <= 0) {
+            _uiState.value = _uiState.value.copy(
+                tvMazeError = "هذا المسلسل غير متاح حاليًا."
+            )
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(
+            isTvMazeSearching = true,
+            tvMazeError = null,
+            selectedTvMazeShowId = show.id,
+            isTvMazeMetadata = true
+        )
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val response = tvMazeApi.getEpisodes(show.id).execute()
+                if (response.isSuccessful) {
+                    val episodes = response.body().orEmpty()
+                        .sortedWith(compareBy<TvMazeEpisode> { it.season ?: Int.MAX_VALUE }.thenBy { it.number ?: Int.MAX_VALUE })
+                        .map { episode ->
+                            Episode(
+                                id = "tvmaze_${episode.id}",
+                                episodeNumber = episode.number ?: 0,
+                                title = episode.name?.takeIf { it.isNotBlank() } ?: "حلقة ${episode.number ?: 0}",
+                                seriesName = show.name ?: "مسلسل",
+                                seasonNumber = episode.season ?: 1,
+                                downloadUrl = "tvmaze://show/${show.id}/episode/${episode.id}",
+                                fileSizeFormatted = "بيانات تعريفية فقط",
+                                fileSizeBytes = 0L,
+                                duration = episode.airdate ?: "غير محدد",
+                                formatQuality = "TVmaze metadata",
+                                isSelected = true
+                            )
+                        }
+
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        detectedEpisodes = episodes,
+                        selectedEpisodeIds = episodes.map { it.id }.toSet(),
+                        seriesTitle = show.name ?: "مسلسل",
+                        statusMessage = if (episodes.isEmpty()) "لا توجد حلقات متاحة لهذا المسلسل." else null,
+                        directVideoInfo = null,
+                        isTvMazeMetadata = true,
+                        tvMazeError = null
+                    )
+                } else if (response.code() == 429) {
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError = "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
+                    )
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError = "تعذر تحميل الحلقات (${response.code()})."
+                    )
+                }
+            } catch (_: IOException) {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError = "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
+                )
+            } catch (_: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError = "تعذر تحميل الحلقات. حاول مرة أخرى."
+                )
+            }
+        }
+    }
 
     fun onUrlChanged(newUrl: String) {
         val trimmed = newUrl.trim()
@@ -215,7 +421,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.value = _uiState.value.copy(urlInput = input, isAnalyzing = true, statusMessage = null)
 
         viewModelScope.launch {
-            // Check direct video file link
             if (EpisodeExtractor.isDirectVideoUrl(input)) {
                 val directInfo = buildDirectVideoInfo(input)
                 val episode = directInfo.episode
@@ -233,7 +438,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
-            // Existing multi-episode series logic
             val seriesName = when {
                 input.contains("nature", true) -> "وثائقي الطبيعة المفتوحة"
                 input.contains("history", true) -> "سلسلة التاريخ والثقافة"
