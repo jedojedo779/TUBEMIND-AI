@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.EpisodeDownloaderApp
 import com.example.data.model.Episode
 import com.example.data.network.EpisodeExtractor
-import com.example.data.network.SampleSource
 import com.example.data.network.InternetArchiveVideoSourceProvider
+import com.example.data.network.SampleSource
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -82,10 +82,13 @@ data class HomeUiState(
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
+
     private val app = application as EpisodeDownloaderApp
     private val extractor = app.episodeExtractor
     private val downloadManager = app.downloadManager
-private val videoSourceProvider = InternetArchiveVideoSourceProvider()
+
+    private val videoSourceProvider = InternetArchiveVideoSourceProvider()
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -97,11 +100,16 @@ private val videoSourceProvider = InternetArchiveVideoSourceProvider()
         .build()
 
     private interface TvMazeApi {
+
         @GET("search/shows")
-        fun searchShows(@Query("q") query: String): Call<List<TvMazeSearchResult>>
+        fun searchShows(
+            @Query("q") query: String
+        ): Call<List<TvMazeSearchResult>>
 
         @GET("shows/{id}/episodes")
-        fun getEpisodes(@Path("id") showId: Int): Call<List<TvMazeEpisode>>
+        fun getEpisodes(
+            @Path("id") showId: Int
+        ): Call<List<TvMazeEpisode>>
     }
 
     private val moshi = Moshi.Builder()
@@ -120,6 +128,10 @@ private val videoSourceProvider = InternetArchiveVideoSourceProvider()
         .build()
         .create(TvMazeApi::class.java)
 
+    // ============================================================
+    // TVmaze SEARCH
+    // ============================================================
+
     fun onTvMazeQueryChanged(newQuery: String) {
         _uiState.value = _uiState.value.copy(
             tvMazeQuery = newQuery,
@@ -128,7 +140,9 @@ private val videoSourceProvider = InternetArchiveVideoSourceProvider()
     }
 
     fun searchTvMaze() {
+
         val query = _uiState.value.tvMazeQuery.trim()
+
         if (query.isEmpty()) {
             _uiState.value = _uiState.value.copy(
                 isTvMazeSearching = false,
@@ -147,36 +161,60 @@ private val videoSourceProvider = InternetArchiveVideoSourceProvider()
         )
 
         viewModelScope.launch(Dispatchers.IO) {
+
             try {
-                val response = tvMazeApi.searchShows(query).execute()
+
+                val response = tvMazeApi
+                    .searchShows(query)
+                    .execute()
+
                 if (response.isSuccessful) {
+
                     val results = response.body().orEmpty()
+
                     _uiState.value = _uiState.value.copy(
                         isTvMazeSearching = false,
                         tvMazeResults = results,
-                        tvMazeError = if (results.isEmpty()) "لم توجد نتائج لهذا الاسم." else null,
+                        tvMazeError =
+                            if (results.isEmpty()) {
+                                "لم توجد نتائج لهذا الاسم."
+                            } else {
+                                null
+                            },
                         isTvMazeMetadata = false
                     )
+
                 } else if (response.code() == 429) {
+
                     _uiState.value = _uiState.value.copy(
                         isTvMazeSearching = false,
-                        tvMazeError = "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
+                        tvMazeError =
+                            "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
                     )
+
                 } else {
+
                     _uiState.value = _uiState.value.copy(
                         isTvMazeSearching = false,
-                        tvMazeError = "حدث خطأ في البحث (${response.code()})."
+                        tvMazeError =
+                            "حدث خطأ في البحث (${response.code()})."
                     )
                 }
+
             } catch (_: IOException) {
+
                 _uiState.value = _uiState.value.copy(
                     isTvMazeSearching = false,
-                    tvMazeError = "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
+                    tvMazeError =
+                        "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
                 )
+
             } catch (_: Exception) {
+
                 _uiState.value = _uiState.value.copy(
                     isTvMazeSearching = false,
-                    tvMazeError = "تعذر تنفيذ البحث. حاول مرة أخرى."
+                    tvMazeError =
+                        "تعذر تنفيذ البحث. حاول مرة أخرى."
                 )
             }
         }
@@ -186,117 +224,267 @@ private val videoSourceProvider = InternetArchiveVideoSourceProvider()
         searchTvMaze()
     }
 
-fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
-    val show = showResult.show
+    // ============================================================
+    // LOAD TVmaze EPISODES
+    // ============================================================
 
-    if (show.id <= 0) {
+    fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
+
+        val show = showResult.show
+
+        if (show.id <= 0) {
+
+            _uiState.value = _uiState.value.copy(
+                tvMazeError = "هذا المسلسل غير متاح حاليًا."
+            )
+
+            return
+        }
+
         _uiState.value = _uiState.value.copy(
-            tvMazeError = "هذا المسلسل غير متاح حاليًا."
+            isTvMazeSearching = true,
+            tvMazeError = null,
+            selectedTvMazeShowId = show.id,
+            isTvMazeMetadata = false,
+            statusMessage =
+                "جاري تحميل حلقات المسلسل والبحث عن مصادر قانونية..."
         )
-        return
-    }
 
-    _uiState.value = _uiState.value.copy(
-        isTvMazeSearching = true,
-        tvMazeError = null,
-        selectedTvMazeShowId = show.id,
-        isTvMazeMetadata = false,
-        statusMessage = "جاري تحميل الحلقات والبحث عن مصادر التنزيل..."
-    )
+        viewModelScope.launch(Dispatchers.IO) {
 
-    viewModelScope.launch(Dispatchers.IO) {
-        try {
-            val response = tvMazeApi.getEpisodes(show.id).execute()
+            try {
 
-            if (response.isSuccessful) {
-                val tvMazeEpisodes = response.body().orEmpty()
-                    .sortedWith(
-                        compareBy<TvMazeEpisode> {
-                            it.season ?: Int.MAX_VALUE
-                        }.thenBy {
-                            it.number ?: Int.MAX_VALUE
+                val response = tvMazeApi
+                    .getEpisodes(show.id)
+                    .execute()
+
+                if (response.isSuccessful) {
+
+                    val tvMazeEpisodes =
+                        response.body()
+                            .orEmpty()
+                            .sortedWith(
+                                compareBy<TvMazeEpisode> {
+                                    it.season ?: Int.MAX_VALUE
+                                }.thenBy {
+                                    it.number ?: Int.MAX_VALUE
+                                }
+                            )
+
+                    /*
+                     * مهم:
+                     *
+                     * لا نستخدم mapNotNull هنا.
+                     *
+                     * كل حلقات TVmaze يجب أن تظهر للمستخدم،
+                     * حتى لو لم نجد لها ملف فيديو قانوني.
+                     */
+
+                    val episodes = tvMazeEpisodes.map { episode ->
+
+                        val seasonNumber =
+                            episode.season ?: 1
+
+                        val episodeNumber =
+                            episode.number ?: 0
+
+                        val title =
+                            episode.name
+                                ?.takeIf { it.isNotBlank() }
+                                ?: "حلقة $episodeNumber"
+
+                        var downloadableEpisode: Episode? = null
+
+                        /*
+                         * نحاول إيجاد مصدر فيديو قانوني.
+                         */
+                        try {
+
+                            downloadableEpisode =
+                                videoSourceProvider.findEpisodeSource(
+                                    seriesName =
+                                        show.name ?: "مسلسل",
+                                    seasonNumber =
+                                        seasonNumber,
+                                    episodeNumber =
+                                        episodeNumber,
+                                    episodeTitle =
+                                        title
+                                )
+
+                        } catch (_: Exception) {
+
+                            downloadableEpisode = null
                         }
-                    )
 
-                val episodes = tvMazeEpisodes.mapNotNull { episode ->
-                    val seasonNumber = episode.season ?: 1
-                    val episodeNumber = episode.number ?: 0
-                    val title = episode.name
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "حلقة $episodeNumber"
+                        /*
+                         * إذا وجدنا فيديو قانونيًا:
+                         * نستخدم Episode الحقيقي.
+                         */
+                        if (downloadableEpisode != null) {
 
-                    try {
-                        videoSourceProvider.findEpisodeSource(
-                            seriesName = show.name ?: "مسلسل",
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = title
-                        )
-                    } catch (_: Exception) {
-                        null
+                            downloadableEpisode.copy(
+                                title = title,
+                                seriesName =
+                                    show.name ?: "مسلسل",
+                                seasonNumber =
+                                    seasonNumber,
+                                episodeNumber =
+                                    episodeNumber,
+                                isSelected = true
+                            )
+
+                        } else {
+
+                            /*
+                             * لا يوجد فيديو قانوني.
+                             *
+                             * لكن الحلقة تظل ظاهرة في القائمة
+                             * كمعلومة قادمة من TVmaze.
+                             */
+                            Episode(
+                                id =
+                                    "tvmaze_${show.id}_${seasonNumber}_${episodeNumber}",
+                                episodeNumber =
+                                    episodeNumber,
+                                title =
+                                    title,
+                                seriesName =
+                                    show.name ?: "مسلسل",
+                                seasonNumber =
+                                    seasonNumber,
+                                downloadUrl =
+                                    "",
+                                fileSizeFormatted =
+                                    "غير متاح للتنزيل",
+                                fileSizeBytes =
+                                    0L,
+                                duration =
+                                    "غير محدد",
+                                formatQuality =
+                                    "بيانات TVmaze",
+                                isSelected =
+                                    false
+                            )
+                        }
                     }
+
+                    /*
+                     * فقط الحلقات التي لديها رابط فعلي
+                     * تكون محددة للتنزيل.
+                     */
+                    val downloadableIds =
+                        episodes
+                            .filter {
+                                it.downloadUrl.isNotBlank()
+                            }
+                            .map {
+                                it.id
+                            }
+                            .toSet()
+
+                    val downloadableCount =
+                        episodes.count {
+                            it.downloadUrl.isNotBlank()
+                        }
+
+                    _uiState.value =
+                        _uiState.value.copy(
+
+                            isTvMazeSearching = false,
+
+                            detectedEpisodes =
+                                episodes,
+
+                            selectedEpisodeIds =
+                                downloadableIds,
+
+                            seriesTitle =
+                                show.name ?: "مسلسل",
+
+                            statusMessage =
+                                when {
+
+                                    episodes.isEmpty() ->
+                                        "لا توجد حلقات متاحة لهذا المسلسل."
+
+                                    downloadableCount > 0 ->
+                                        "تم العثور على ${episodes.size} حلقة، منها $downloadableCount قابلة للتنزيل قانونيًا."
+
+                                    else ->
+                                        "تم العثور على ${episodes.size} حلقة، لكن لا توجد حاليًا مصادر تنزيل قانونية متاحة."
+                                },
+
+                            directVideoInfo = null,
+
+                            /*
+                             * إذا لم توجد أي حلقة لها رابط،
+                             * فالقائمة الحالية معلومات TVmaze فقط.
+                             */
+                            isTvMazeMetadata =
+                                downloadableCount == 0,
+
+                            tvMazeError = null
+                        )
+
+                } else if (response.code() == 429) {
+
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isTvMazeSearching = false,
+                            tvMazeError =
+                                "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل.",
+                            statusMessage = null
+                        )
+
+                } else {
+
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isTvMazeSearching = false,
+                            tvMazeError =
+                                "تعذر تحميل الحلقات (${response.code()}).",
+                            statusMessage = null
+                        )
                 }
 
-                val hasDownloadableEpisodes = episodes.isNotEmpty()
+            } catch (_: IOException) {
 
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    detectedEpisodes = episodes,
-                    selectedEpisodeIds = episodes
-                        .map { it.id }
-                        .toSet(),
-                    seriesTitle = show.name ?: "مسلسل",
-                    statusMessage = when {
-                        episodes.isNotEmpty() ->
-                            "تم العثور على ${episodes.size} حلقة قابلة للتنزيل."
+                _uiState.value =
+                    _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError =
+                            "لا يوجد اتصال بالإنترنت. حاول مرة أخرى.",
+                        statusMessage = null
+                    )
 
-                        tvMazeEpisodes.isNotEmpty() ->
-                            "تم العثور على الحلقات، لكن لم يتم العثور على مصادر تنزيل قانونية متاحة."
+            } catch (_: Exception) {
 
-                        else ->
-                            "لا توجد حلقات متاحة لهذا المسلسل."
-                    },
-                    directVideoInfo = null,
-                    isTvMazeMetadata = !hasDownloadableEpisodes,
-                    tvMazeError = null
-                )
-            } else if (response.code() == 429) {
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError =
-                        "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل.",
-                    statusMessage = null
-                )
-            } else {
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError =
-                        "تعذر تحميل الحلقات (${response.code()}).",
-                    statusMessage = null
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError =
+                            "تعذر تحميل الحلقات. حاول مرة أخرى.",
+                        statusMessage = null
+                    )
             }
-        } catch (_: IOException) {
-            _uiState.value = _uiState.value.copy(
-                isTvMazeSearching = false,
-                tvMazeError =
-                    "لا يوجد اتصال بالإنترنت. حاول مرة أخرى.",
-                statusMessage = null
-            )
-        } catch (_: Exception) {
-            _uiState.value = _uiState.value.copy(
-                isTvMazeSearching = false,
-                tvMazeError =
-                    "تعذر تحميل الحلقات. حاول مرة أخرى.",
-                statusMessage = null
-            )
         }
     }
-}
+
+    // ============================================================
+    // URL INPUT
+    // ============================================================
+
     fun onUrlChanged(newUrl: String) {
+
         val trimmed = newUrl.trim()
-        val directInfo = if (EpisodeExtractor.isDirectVideoUrl(trimmed)) {
-            buildDirectVideoInfo(trimmed)
-        } else null
+
+        val directInfo =
+            if (EpisodeExtractor.isDirectVideoUrl(trimmed)) {
+                buildDirectVideoInfo(trimmed)
+            } else {
+                null
+            }
 
         _uiState.value = _uiState.value.copy(
             urlInput = newUrl,
@@ -310,101 +498,255 @@ fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
     }
 
     fun clearUrl() {
-        _uiState.value = _uiState.value.copy(urlInput = "", statusMessage = null, directVideoInfo = null)
+
+        _uiState.value =
+            _uiState.value.copy(
+                urlInput = "",
+                statusMessage = null,
+                directVideoInfo = null
+            )
     }
 
     fun selectSampleSource(source: SampleSource) {
-        val directInfo = if (EpisodeExtractor.isDirectVideoUrl(source.url)) {
-            buildDirectVideoInfo(source.url)
-        } else null
 
-        _uiState.value = _uiState.value.copy(
-            urlInput = source.url,
-            seriesTitle = source.seriesName,
-            statusMessage = null,
-            directVideoInfo = directInfo
-        )
+        val directInfo =
+            if (EpisodeExtractor.isDirectVideoUrl(source.url)) {
+                buildDirectVideoInfo(source.url)
+            } else {
+                null
+            }
+
+        _uiState.value =
+            _uiState.value.copy(
+                urlInput = source.url,
+                seriesTitle = source.seriesName,
+                statusMessage = null,
+                directVideoInfo = directInfo
+            )
 
         if (directInfo != null) {
             queryActualContentLength(source.url)
         }
     }
 
-    private fun queryActualContentLength(url: String) {
-        if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val request = Request.Builder().url(url).head().build()
-                probeClient.newCall(request).execute().use { response ->
-                    val len = response.header("Content-Length")?.toLongOrNull() ?: -1L
-                    if (len > 0) {
-                        val mb = len.toDouble() / (1024 * 1024)
-                        val formatted = if (mb >= 1024) {
-                            String.format(Locale.US, "%.1f جيجابايت", mb / 1024)
-                        } else {
-                            String.format(Locale.US, "%.1f ميجابايت", mb)
-                        }
+    // ============================================================
+    // DIRECT VIDEO SIZE
+    // ============================================================
 
-                        val current = _uiState.value
-                        if (current.directVideoInfo?.url == url) {
-                            val updatedInfo = current.directVideoInfo.copy(
-                                fileSizeFormatted = formatted,
-                                fileSizeBytes = len,
-                                episode = current.directVideoInfo.episode.copy(
-                                    fileSizeFormatted = formatted,
-                                    fileSizeBytes = len
-                                )
-                            )
-                            _uiState.value = current.copy(
-                                directVideoInfo = updatedInfo,
-                                detectedEpisodes = current.detectedEpisodes.map { ep ->
-                                    if (ep.downloadUrl == url) ep.copy(fileSizeFormatted = formatted, fileSizeBytes = len) else ep
+    private fun queryActualContentLength(url: String) {
+
+        if (
+            !url.startsWith("http://", ignoreCase = true) &&
+            !url.startsWith("https://", ignoreCase = true)
+        ) {
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+
+            try {
+
+                val request =
+                    Request.Builder()
+                        .url(url)
+                        .head()
+                        .build()
+
+                probeClient
+                    .newCall(request)
+                    .execute()
+                    .use { response ->
+
+                        val len =
+                            response
+                                .header("Content-Length")
+                                ?.toLongOrNull()
+                                ?: -1L
+
+                        if (len > 0) {
+
+                            val mb =
+                                len.toDouble() /
+                                        (1024 * 1024)
+
+                            val formatted =
+                                if (mb >= 1024) {
+
+                                    String.format(
+                                        Locale.US,
+                                        "%.1f جيجابايت",
+                                        mb / 1024
+                                    )
+
+                                } else {
+
+                                    String.format(
+                                        Locale.US,
+                                        "%.1f ميجابايت",
+                                        mb
+                                    )
                                 }
-                            )
+
+                            val current =
+                                _uiState.value
+
+                            if (
+                                current.directVideoInfo?.url ==
+                                url
+                            ) {
+
+                                val updatedInfo =
+                                    current.directVideoInfo.copy(
+                                        fileSizeFormatted =
+                                            formatted,
+                                        fileSizeBytes =
+                                            len,
+                                        episode =
+                                            current.directVideoInfo
+                                                .episode
+                                                .copy(
+                                                    fileSizeFormatted =
+                                                        formatted,
+                                                    fileSizeBytes =
+                                                        len
+                                                )
+                                    )
+
+                                _uiState.value =
+                                    current.copy(
+                                        directVideoInfo =
+                                            updatedInfo,
+
+                                        detectedEpisodes =
+                                            current
+                                                .detectedEpisodes
+                                                .map { ep ->
+                                                    if (
+                                                        ep.downloadUrl ==
+                                                        url
+                                                    ) {
+                                                        ep.copy(
+                                                            fileSizeFormatted =
+                                                                formatted,
+                                                            fileSizeBytes =
+                                                                len
+                                                        )
+                                                    } else {
+                                                        ep
+                                                    }
+                                                }
+                                    )
+                            }
                         }
                     }
-                }
-            } catch (_: Exception) {}
+
+            } catch (_: Exception) {
+                // تجاهل خطأ معرفة الحجم
+            }
         }
     }
 
+    // ============================================================
+    // DIRECT VIDEO INFO
+    // ============================================================
+
     fun buildDirectVideoInfo(url: String): DirectVideoInfo {
-        val fileName = EpisodeExtractor.extractFileNameFromUrl(url)
-        val ext = fileName.substringAfterLast('.', "MP4").uppercase()
-        val sizeFormatted = when {
-            fileName.contains("Bunny", true) -> "158 ميجابايت"
-            fileName.contains("Elephant", true) -> "142 ميجابايت"
-            fileName.contains("Sintel", true) -> "125 ميجابايت"
-            fileName.contains("Blazes", true) -> "92 ميجابايت"
-            else -> "145 ميجابايت"
-        }
-        val sizeBytes = when {
-            fileName.contains("Bunny", true) -> 158L * 1024 * 1024L
-            fileName.contains("Elephant", true) -> 142L * 1024 * 1024L
-            fileName.contains("Sintel", true) -> 125L * 1024 * 1024L
-            fileName.contains("Blazes", true) -> 92L * 1024 * 1024L
-            else -> 145L * 1024 * 1024L
-        }
 
-        val cleanTitle = fileName.substringBeforeLast('.')
-            .replace('_', ' ')
-            .replace('-', ' ')
-            .trim()
-            .ifEmpty { "فيديو مباشر" }
+        val fileName =
+            EpisodeExtractor.extractFileNameFromUrl(url)
 
-        val episode = Episode(
-            id = "direct_${url.hashCode().absoluteValue}",
-            episodeNumber = 1,
-            title = cleanTitle,
-            seriesName = "فيديو مباشر",
-            seasonNumber = 1,
-            downloadUrl = url,
-            fileSizeFormatted = sizeFormatted,
-            fileSizeBytes = sizeBytes,
-            duration = "فيديو مباشر",
-            formatQuality = "$ext عالي الدقة",
-            isSelected = true
-        )
+        val ext =
+            fileName
+                .substringAfterLast('.', "MP4")
+                .uppercase()
+
+        val sizeFormatted =
+            when {
+
+                fileName.contains(
+                    "Bunny",
+                    true
+                ) ->
+                    "158 ميجابايت"
+
+                fileName.contains(
+                    "Elephant",
+                    true
+                ) ->
+                    "142 ميجابايت"
+
+                fileName.contains(
+                    "Sintel",
+                    true
+                ) ->
+                    "125 ميجابايت"
+
+                fileName.contains(
+                    "Blazes",
+                    true
+                ) ->
+                    "92 ميجابايت"
+
+                else ->
+                    "145 ميجابايت"
+            }
+
+        val sizeBytes =
+            when {
+
+                fileName.contains(
+                    "Bunny",
+                    true
+                ) ->
+                    158L * 1024 * 1024L
+
+                fileName.contains(
+                    "Elephant",
+                    true
+                ) ->
+                    142L * 1024 * 1024L
+
+                fileName.contains(
+                    "Sintel",
+                    true
+                ) ->
+                    125L * 1024 * 1024L
+
+                fileName.contains(
+                    "Blazes",
+                    true
+                ) ->
+                    92L * 1024 * 1024L
+
+                else ->
+                    145L * 1024 * 1024L
+            }
+
+        val cleanTitle =
+            fileName
+                .substringBeforeLast('.')
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .trim()
+                .ifEmpty {
+                    "فيديو مباشر"
+                }
+
+        val episode =
+            Episode(
+                id =
+                    "direct_${url.hashCode().absoluteValue}",
+                episodeNumber = 1,
+                title = cleanTitle,
+                seriesName = "فيديو مباشر",
+                seasonNumber = 1,
+                downloadUrl = url,
+                fileSizeFormatted = sizeFormatted,
+                fileSizeBytes = sizeBytes,
+                duration = "فيديو مباشر",
+                formatQuality = "$ext عالي الدقة",
+                isSelected = true
+            )
 
         return DirectVideoInfo(
             fileName = fileName,
@@ -416,171 +758,404 @@ fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
         )
     }
 
-    fun create8MockEpisodes(seriesName: String): List<Episode> {
-        val sampleVideoUrls = listOf(
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
-            "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
-        )
-        val sizes = listOf(145L, 180L, 210L, 195L, 160L, 230L, 175L, 250L)
-        val durations = listOf("24:15", "26:30", "23:45", "25:10", "27:00", "22:50", "28:15", "30:00")
+    // ============================================================
+    // SAMPLE EPISODES
+    // ============================================================
+
+    fun create8MockEpisodes(
+        seriesName: String
+    ): List<Episode> {
+
+        val sampleVideoUrls =
+            listOf(
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyBlazes.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
+                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+            )
+
+        val sizes =
+            listOf(
+                145L,
+                180L,
+                210L,
+                195L,
+                160L,
+                230L,
+                175L,
+                250L
+            )
+
+        val durations =
+            listOf(
+                "24:15",
+                "26:30",
+                "23:45",
+                "25:10",
+                "27:00",
+                "22:50",
+                "28:15",
+                "30:00"
+            )
 
         return (1..8).map { index ->
-            val sizeMb = sizes[index - 1]
+
+            val sizeMb =
+                sizes[index - 1]
+
             Episode(
-                id = "mock_ep_$index",
-                episodeNumber = index,
-                title = "$seriesName - الحلقة $index",
-                seriesName = seriesName,
-                seasonNumber = 1,
-                downloadUrl = sampleVideoUrls[index - 1],
-                fileSizeFormatted = "$sizeMb ميجابايت",
-                fileSizeBytes = sizeMb * 1024 * 1024L,
-                duration = durations[index - 1],
-                formatQuality = "1080p عالي الدقة",
-                isSelected = true
+                id =
+                    "mock_ep_$index",
+                episodeNumber =
+                    index,
+                title =
+                    "$seriesName - الحلقة $index",
+                seriesName =
+                    seriesName,
+                seasonNumber =
+                    1,
+                downloadUrl =
+                    sampleVideoUrls[index - 1],
+                fileSizeFormatted =
+                    "$sizeMb ميجابايت",
+                fileSizeBytes =
+                    sizeMb * 1024 * 1024L,
+                duration =
+                    durations[index - 1],
+                formatQuality =
+                    "1080p عالي الدقة",
+                isSelected =
+                    true
             )
         }
     }
 
-    fun analyzeUrl(onSuccess: (() -> Unit)? = null) {
-        // ============================================================
-        // VALIDATION: Check if URL input is empty or only whitespace
-        // ============================================================
-        val input = _uiState.value.urlInput.trim()
-        
+    // ============================================================
+    // URL ANALYSIS
+    // ============================================================
+
+    fun analyzeUrl(
+        onSuccess: (() -> Unit)? = null
+    ) {
+
+        val input =
+            _uiState.value.urlInput.trim()
+
         if (input.isEmpty()) {
-            _uiState.value = _uiState.value.copy(
-                statusMessage = "من فضلك أدخل رابطًا أو اختر من النماذج أدناه",
-                isAnalyzing = false,
-                detectedEpisodes = emptyList(),
-                directVideoInfo = null
-            )
+
+            _uiState.value =
+                _uiState.value.copy(
+                    statusMessage =
+                        "من فضلك أدخل رابطًا أو اختر من النماذج أدناه",
+                    isAnalyzing =
+                        false,
+                    detectedEpisodes =
+                        emptyList(),
+                    directVideoInfo =
+                        null
+                )
+
             return
         }
 
-        _uiState.value = _uiState.value.copy(isAnalyzing = true, statusMessage = null)
+        _uiState.value =
+            _uiState.value.copy(
+                isAnalyzing = true,
+                statusMessage = null
+            )
 
         viewModelScope.launch {
-            try {
-                // ============================================================
-                // CHECK 1: Direct video URL detection
-                // ============================================================
-                if (EpisodeExtractor.isDirectVideoUrl(input)) {
-                    val directInfo = buildDirectVideoInfo(input)
-                    val episode = directInfo.episode
 
-                    _uiState.value = _uiState.value.copy(
-                        isAnalyzing = false,
-                        detectedEpisodes = listOf(episode),
-                        selectedEpisodeIds = setOf(episode.id),
-                        seriesTitle = "فيديو مباشر",
-                        statusMessage = null,
-                        directVideoInfo = directInfo,
-                        isTvMazeMetadata = false
-                    )
+            try {
+
+                // ====================================================
+                // CHECK 1: DIRECT VIDEO URL
+                // ====================================================
+
+                if (
+                    EpisodeExtractor.isDirectVideoUrl(input)
+                ) {
+
+                    val directInfo =
+                        buildDirectVideoInfo(input)
+
+                    val episode =
+                        directInfo.episode
+
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isAnalyzing = false,
+                            detectedEpisodes =
+                                listOf(episode),
+                            selectedEpisodeIds =
+                                setOf(episode.id),
+                            seriesTitle =
+                                "فيديو مباشر",
+                            statusMessage =
+                                null,
+                            directVideoInfo =
+                                directInfo,
+                            isTvMazeMetadata =
+                                false
+                        )
 
                     onSuccess?.invoke()
+
                     return@launch
                 }
 
-                // ============================================================
-                // CHECK 2: Non-direct URL (web archive, collections, etc.)
-                // For now, create mock episodes for demonstration
-                // ============================================================
-                val seriesName = when {
-                    input.contains("nature", true) -> "وثائقي الطبيعة المفتوحة"
-                    input.contains("history", true) -> "سلسلة التاريخ والثقافة"
-                    input.contains("podcast", true) || input.contains("audio", true) -> "بودكاست المعرفة الحرة"
-                    input.contains("documentary", true) -> "السلسلة الوثائقية"
-                    input.contains("archive", true) -> "أرشيف الإنترنت"
-                    else -> "سلسلة من الرابط المدخل"
-                }
+                // ====================================================
+                // CHECK 2: NON-DIRECT URL
+                // ====================================================
 
-                val episodes = create8MockEpisodes(seriesName)
-                val allIds = episodes.map { it.id }.toSet()
+                val seriesName =
+                    when {
 
-                _uiState.value = _uiState.value.copy(
-                    isAnalyzing = false,
-                    detectedEpisodes = episodes,
-                    selectedEpisodeIds = allIds,
-                    seriesTitle = seriesName,
-                    statusMessage = "تم استخراج الحلقات من الرابط المدخل",
-                    directVideoInfo = null,
-                    isTvMazeMetadata = false
-                )
+                        input.contains(
+                            "nature",
+                            true
+                        ) ->
+                            "وثائقي الطبيعة المفتوحة"
+
+                        input.contains(
+                            "history",
+                            true
+                        ) ->
+                            "سلسلة التاريخ والثقافة"
+
+                        input.contains(
+                            "podcast",
+                            true
+                        ) ||
+                                input.contains(
+                                    "audio",
+                                    true
+                                ) ->
+                            "بودكاست المعرفة الحرة"
+
+                        input.contains(
+                            "documentary",
+                            true
+                        ) ->
+                            "السلسلة الوثائقية"
+
+                        input.contains(
+                            "archive",
+                            true
+                        ) ->
+                            "أرشيف الإنترنت"
+
+                        else ->
+                            "سلسلة من الرابط المدخل"
+                    }
+
+                val episodes =
+                    create8MockEpisodes(
+                        seriesName
+                    )
+
+                val allIds =
+                    episodes
+                        .map {
+                            it.id
+                        }
+                        .toSet()
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        isAnalyzing =
+                            false,
+                        detectedEpisodes =
+                            episodes,
+                        selectedEpisodeIds =
+                            allIds,
+                        seriesTitle =
+                            seriesName,
+                        statusMessage =
+                            "تم استخراج الحلقات من الرابط المدخل",
+                        directVideoInfo =
+                            null,
+                        isTvMazeMetadata =
+                            false
+                    )
 
                 onSuccess?.invoke()
+
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isAnalyzing = false,
-                    statusMessage = "حدث خطأ: ${e.message ?: "تعذر تحليل الرابط"}",
-                    detectedEpisodes = emptyList(),
-                    directVideoInfo = null
-                )
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        isAnalyzing =
+                            false,
+                        statusMessage =
+                            "حدث خطأ: ${e.message ?: "تعذر تحليل الرابط"}",
+                        detectedEpisodes =
+                            emptyList(),
+                        directVideoInfo =
+                            null
+                    )
             }
         }
     }
 
-    fun toggleEpisodeSelection(episodeId: String) {
-        val current = _uiState.value.selectedEpisodeIds.toMutableSet()
+    // ============================================================
+    // EPISODE SELECTION
+    // ============================================================
+
+    fun toggleEpisodeSelection(
+        episodeId: String
+    ) {
+
+        val current =
+            _uiState.value
+                .selectedEpisodeIds
+                .toMutableSet()
+
         if (current.contains(episodeId)) {
+
             current.remove(episodeId)
+
         } else {
-            current.add(episodeId)
+
+            /*
+             * لا نحدد حلقة TVmaze لا تحتوي
+             * على رابط تنزيل.
+             */
+            val episode =
+                _uiState.value
+                    .detectedEpisodes
+                    .firstOrNull {
+                        it.id == episodeId
+                    }
+
+            if (
+                episode != null &&
+                episode.downloadUrl.isNotBlank()
+            ) {
+                current.add(episodeId)
+            }
         }
-        _uiState.value = _uiState.value.copy(selectedEpisodeIds = current)
+
+        _uiState.value =
+            _uiState.value.copy(
+                selectedEpisodeIds =
+                    current
+            )
     }
 
     fun selectAll() {
-        val allIds = _uiState.value.detectedEpisodes.map { it.id }.toSet()
-        _uiState.value = _uiState.value.copy(selectedEpisodeIds = allIds)
+
+        val allIds =
+            _uiState.value
+                .detectedEpisodes
+                .filter {
+                    it.downloadUrl.isNotBlank()
+                }
+                .map {
+                    it.id
+                }
+                .toSet()
+
+        _uiState.value =
+            _uiState.value.copy(
+                selectedEpisodeIds =
+                    allIds
+            )
     }
 
     fun deselectAll() {
-        _uiState.value = _uiState.value.copy(selectedEpisodeIds = emptySet())
+
+        _uiState.value =
+            _uiState.value.copy(
+                selectedEpisodeIds =
+                    emptySet()
+            )
     }
 
-    fun downloadDirectVideo(onComplete: () -> Unit) {
-        val state = _uiState.value
-        if (state.isTvMazeMetadata) return
+    // ============================================================
+    // DOWNLOAD
+    // ============================================================
 
-        val info = state.directVideoInfo
+    fun downloadDirectVideo(
+        onComplete: () -> Unit
+    ) {
+
+        val state =
+            _uiState.value
+
+        /*
+         * TVmaze وحده لا يوفر ملفات فيديو.
+         */
+        if (state.isTvMazeMetadata) {
+            return
+        }
+
+        val info =
+            state.directVideoInfo
+
         if (info != null) {
-            downloadManager.enqueueEpisodes(listOf(info.episode))
+
+            downloadManager.enqueueEpisodes(
+                listOf(info.episode)
+            )
+
             onComplete()
+
         } else {
-            downloadSelectedEpisodes(onComplete)
+
+            downloadSelectedEpisodes(
+                onComplete
+            )
         }
     }
 
-   fun downloadSelectedEpisodes(onComplete: () -> Unit) {
-    val state = _uiState.value
+    fun downloadSelectedEpisodes(
+        onComplete: () -> Unit
+    ) {
 
-    val toDownload = if (state.selectedEpisodeIds.isNotEmpty()) {
-        state.detectedEpisodes.filter {
-            state.selectedEpisodeIds.contains(it.id) &&
-                it.downloadUrl.isNotBlank()
-        }
-    } else {
-        state.detectedEpisodes.filter {
-            it.downloadUrl.isNotBlank()
-        }
-    }
+        val state =
+            _uiState.value
 
-    if (toDownload.isEmpty()) {
-        _uiState.value = state.copy(
-            statusMessage = "لا توجد حلقات متاحة للتنزيل."
+        val toDownload =
+            if (
+                state.selectedEpisodeIds.isNotEmpty()
+            ) {
+
+                state.detectedEpisodes.filter {
+
+                    state.selectedEpisodeIds.contains(
+                        it.id
+                    ) &&
+                            it.downloadUrl.isNotBlank()
+                }
+
+            } else {
+
+                state.detectedEpisodes.filter {
+
+                    it.downloadUrl.isNotBlank()
+                }
+            }
+
+        if (toDownload.isEmpty()) {
+
+            _uiState.value =
+                state.copy(
+                    statusMessage =
+                        "لا توجد حلقات متاحة للتنزيل."
+                )
+
+            return
+        }
+
+        downloadManager.enqueueEpisodes(
+            toDownload
         )
-        return
-    }
 
-    downloadManager.enqueueEpisodes(toDownload)
-    onComplete()
+        onComplete()
+    }
 }
-}      
