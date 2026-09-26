@@ -558,17 +558,30 @@ fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
         }
     }
 
-    fun downloadSelectedEpisodes(onComplete: () -> Unit) {
-        val state = _uiState.value
-        if (state.isTvMazeMetadata) return
+   fun downloadSelectedEpisodes(onComplete: () -> Unit) {
+    val state = _uiState.value
 
-        val toDownload = if (state.selectedEpisodeIds.isNotEmpty()) {
-            state.detectedEpisodes.filter { state.selectedEpisodeIds.contains(it.id) }
-        } else {
-            state.detectedEpisodes
+    val toDownload = if (state.selectedEpisodeIds.isNotEmpty()) {
+        state.detectedEpisodes.filter {
+            state.selectedEpisodeIds.contains(it.id) &&
+                it.downloadUrl.isNotBlank()
         }
-        if (toDownload.isEmpty()) return
+    } else {
+        state.detectedEpisodes.filter {
+            it.downloadUrl.isNotBlank()
+        }
+    }
 
+    if (toDownload.isEmpty()) {
+        _uiState.value = state.copy(
+            statusMessage = "لا توجد حلقات متاحة للتنزيل."
+        )
+        return
+    }
+
+    downloadManager.enqueueEpisodes(toDownload)
+    onComplete()
+}
         downloadManager.enqueueEpisodes(toDownload)
         onComplete()
     }
