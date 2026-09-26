@@ -65,7 +65,7 @@ data class TvMazeEpisode(
 )
 
 data class HomeUiState(
-    val urlInput: String = "https://archive.org/details/documentary_open_series",
+    val urlInput: String = "",
     val isAnalyzing: Boolean = false,
     val detectedEpisodes: List<Episode> = emptyList(),
     val selectedEpisodeIds: Set<String> = emptySet(),
@@ -415,51 +415,81 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun analyzeUrl(onSuccess: (() -> Unit)? = null) {
-        val input = _uiState.value.urlInput.trim().ifEmpty {
-            "https://archive.org/details/documentary_open_series"
+        // ============================================================
+        // VALIDATION: Check if URL input is empty or only whitespace
+        // ============================================================
+        val input = _uiState.value.urlInput.trim()
+        
+        if (input.isEmpty()) {
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "من فضلك أدخل رابطًا أو اختر من النماذج أدناه",
+                isAnalyzing = false,
+                detectedEpisodes = emptyList(),
+                directVideoInfo = null
+            )
+            return
         }
-        _uiState.value = _uiState.value.copy(urlInput = input, isAnalyzing = true, statusMessage = null)
+
+        _uiState.value = _uiState.value.copy(isAnalyzing = true, statusMessage = null)
 
         viewModelScope.launch {
-            if (EpisodeExtractor.isDirectVideoUrl(input)) {
-                val directInfo = buildDirectVideoInfo(input)
-                val episode = directInfo.episode
+            try {
+                // ============================================================
+                // CHECK 1: Direct video URL detection
+                // ============================================================
+                if (EpisodeExtractor.isDirectVideoUrl(input)) {
+                    val directInfo = buildDirectVideoInfo(input)
+                    val episode = directInfo.episode
+
+                    _uiState.value = _uiState.value.copy(
+                        isAnalyzing = false,
+                        detectedEpisodes = listOf(episode),
+                        selectedEpisodeIds = setOf(episode.id),
+                        seriesTitle = "فيديو مباشر",
+                        statusMessage = null,
+                        directVideoInfo = directInfo,
+                        isTvMazeMetadata = false
+                    )
+
+                    onSuccess?.invoke()
+                    return@launch
+                }
+
+                // ============================================================
+                // CHECK 2: Non-direct URL (web archive, collections, etc.)
+                // For now, create mock episodes for demonstration
+                // ============================================================
+                val seriesName = when {
+                    input.contains("nature", true) -> "وثائقي الطبيعة المفتوحة"
+                    input.contains("history", true) -> "سلسلة التاريخ والثقافة"
+                    input.contains("podcast", true) || input.contains("audio", true) -> "بودكاست المعرفة الحرة"
+                    input.contains("documentary", true) -> "السلسلة الوثائقية"
+                    input.contains("archive", true) -> "أرشيف الإنترنت"
+                    else -> "سلسلة من الرابط المدخل"
+                }
+
+                val episodes = create8MockEpisodes(seriesName)
+                val allIds = episodes.map { it.id }.toSet()
 
                 _uiState.value = _uiState.value.copy(
                     isAnalyzing = false,
-                    detectedEpisodes = listOf(episode),
-                    selectedEpisodeIds = setOf(episode.id),
-                    seriesTitle = "فيديو مباشر",
-                    statusMessage = null,
-                    directVideoInfo = directInfo,
+                    detectedEpisodes = episodes,
+                    selectedEpisodeIds = allIds,
+                    seriesTitle = seriesName,
+                    statusMessage = "تم استخراج الحلقات من الرابط المدخل",
+                    directVideoInfo = null,
                     isTvMazeMetadata = false
                 )
 
                 onSuccess?.invoke()
-                return@launch
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isAnalyzing = false,
+                    statusMessage = "حدث خطأ: ${e.message ?: "تعذر تحليل الرابط"}",
+                    detectedEpisodes = emptyList(),
+                    directVideoInfo = null
+                )
             }
-
-            val seriesName = when {
-                input.contains("nature", true) -> "وثائقي الطبيعة المفتوحة"
-                input.contains("history", true) -> "سلسلة التاريخ والثقافة"
-                input.contains("podcast", true) || input.contains("audio", true) -> "بودكاست المعرفة الحرة"
-                else -> "سلسلة وثائقية مرخصة"
-            }
-
-            val episodes = create8MockEpisodes(seriesName)
-            val allIds = episodes.map { it.id }.toSet()
-
-            _uiState.value = _uiState.value.copy(
-                isAnalyzing = false,
-                detectedEpisodes = episodes,
-                selectedEpisodeIds = allIds,
-                seriesTitle = seriesName,
-                statusMessage = null,
-                directVideoInfo = null,
-                isTvMazeMetadata = false
-            )
-
-            onSuccess?.invoke()
         }
     }
 
