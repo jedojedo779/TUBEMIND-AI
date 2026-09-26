@@ -84,7 +84,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as EpisodeDownloaderApp
     private val extractor = app.episodeExtractor
     private val downloadManager = app.downloadManager
-
+private val videoSourceProvider = InternetArchiveVideoSourceProvider()
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -185,79 +185,112 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         searchTvMaze()
     }
 
-    fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
-        val show = showResult.show
-        if (show.id <= 0) {
-            _uiState.value = _uiState.value.copy(
-                tvMazeError = "هذا المسلسل غير متاح حاليًا."
-            )
-            return
-        }
+fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
+    val show = showResult.show
 
+    if (show.id <= 0) {
         _uiState.value = _uiState.value.copy(
-            isTvMazeSearching = true,
-            tvMazeError = null,
-            selectedTvMazeShowId = show.id,
-            isTvMazeMetadata = true
+            tvMazeError = "هذا المسلسل غير متاح حاليًا."
         )
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val response = tvMazeApi.getEpisodes(show.id).execute()
-                if (response.isSuccessful) {
-                    val episodes = response.body().orEmpty()
-                        .sortedWith(compareBy<TvMazeEpisode> { it.season ?: Int.MAX_VALUE }.thenBy { it.number ?: Int.MAX_VALUE })
-                        .map { episode ->
-                            Episode(
-                                id = "tvmaze_${episode.id}",
-                                episodeNumber = episode.number ?: 0,
-                                title = episode.name?.takeIf { it.isNotBlank() } ?: "حلقة ${episode.number ?: 0}",
-                                seriesName = show.name ?: "مسلسل",
-                                seasonNumber = episode.season ?: 1,
-                                downloadUrl = "",
-                                fileSizeFormatted = "بيانات تعريفية فقط",
-                                fileSizeBytes = 0L,
-                                duration = episode.airdate ?: "غير محدد",
-                                formatQuality = "TVmaze metadata",
-                                isSelected = true
-                            )
-                        }
-
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        detectedEpisodes = episodes,
-                        selectedEpisodeIds = episodes.map { it.id }.toSet(),
-                        seriesTitle = show.name ?: "مسلسل",
-                        statusMessage = if (episodes.isEmpty()) "لا توجد حلقات متاحة لهذا المسلسل." else null,
-                        directVideoInfo = null,
-                        isTvMazeMetadata = true,
-                        tvMazeError = null
-                    )
-                } else if (response.code() == 429) {
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        tvMazeError = "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
-                    )
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        tvMazeError = "تعذر تحميل الحلقات (${response.code()})."
-                    )
-                }
-            } catch (_: IOException) {
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError = "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
-                )
-            } catch (_: Exception) {
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError = "تعذر تحميل الحلقات. حاول مرة أخرى."
-                )
-            }
-        }
+        return
     }
 
+    _uiState.value = _uiState.value.copy(
+        isTvMazeSearching = true,
+        tvMazeError = null,
+        selectedTvMazeShowId = show.id,
+        isTvMazeMetadata = false,
+        statusMessage = "جاري تحميل الحلقات والبحث عن مصادر التنزيل..."
+    )
+
+    viewModelScope.launch(Dispatchers.IO) {
+        try {
+            val response = tvMazeApi.getEpisodes(show.id).execute()
+
+            if (response.isSuccessful) {
+                val tvMazeEpisodes = response.body().orEmpty()
+                    .sortedWith(
+                        compareBy<TvMazeEpisode> {
+                            it.season ?: Int.MAX_VALUE
+                        }.thenBy {
+                            it.number ?: Int.MAX_VALUE
+                        }
+                    )
+
+                val episodes = tvMazeEpisodes.mapNotNull { episode ->
+                    val seasonNumber = episode.season ?: 1
+                    val episodeNumber = episode.number ?: 0
+                    val title = episode.name
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "حلقة $episodeNumber"
+
+                    try {
+                        videoSourceProvider.findEpisodeSource(
+                            seriesName = show.name ?: "مسلسل",
+                            seasonNumber = seasonNumber,
+                            episodeNumber = episodeNumber,
+                            episodeTitle = title
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+
+                val hasDownloadableEpisodes = episodes.isNotEmpty()
+
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    detectedEpisodes = episodes,
+                    selectedEpisodeIds = episodes
+                        .map { it.id }
+                        .toSet(),
+                    seriesTitle = show.name ?: "مسلسل",
+                    statusMessage = when {
+                        episodes.isNotEmpty() ->
+                            "تم العثور على ${episodes.size} حلقة قابلة للتنزيل."
+
+                        tvMazeEpisodes.isNotEmpty() ->
+                            "تم العثور على الحلقات، لكن لم يتم العثور على مصادر تنزيل قانونية متاحة."
+
+                        else ->
+                            "لا توجد حلقات متاحة لهذا المسلسل."
+                    },
+                    directVideoInfo = null,
+                    isTvMazeMetadata = !hasDownloadableEpisodes,
+                    tvMazeError = null
+                )
+            } else if (response.code() == 429) {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError =
+                        "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل.",
+                    statusMessage = null
+                )
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError =
+                        "تعذر تحميل الحلقات (${response.code()}).",
+                    statusMessage = null
+                )
+            }
+        } catch (_: IOException) {
+            _uiState.value = _uiState.value.copy(
+                isTvMazeSearching = false,
+                tvMazeError =
+                    "لا يوجد اتصال بالإنترنت. حاول مرة أخرى.",
+                statusMessage = null
+            )
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(
+                isTvMazeSearching = false,
+                tvMazeError =
+                    "تعذر تحميل الحلقات. حاول مرة أخرى.",
+                statusMessage = null
+            )
+        }
+    }
+}
     fun onUrlChanged(newUrl: String) {
         val trimmed = newUrl.trim()
         val directInfo = if (EpisodeExtractor.isDirectVideoUrl(trimmed)) {
