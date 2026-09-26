@@ -583,4 +583,4 @@ fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
     downloadManager.enqueueEpisodes(toDownload)
     onComplete()
 }
-      
+}      
