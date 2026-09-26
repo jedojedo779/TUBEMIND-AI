@@ -7,6 +7,7 @@ import com.example.EpisodeDownloaderApp
 import com.example.data.model.Episode
 import com.example.data.network.EpisodeExtractor
 import com.example.data.network.SampleSource
+import com.example.data.network.InternetArchiveVideoSourceProvider
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
