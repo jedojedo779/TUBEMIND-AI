@@ -288,6 +288,7 @@ fun HomeScreen(
 
             if (state.tvMazeError != null) {
                 item {
+                    val errorMessage = state.tvMazeError
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -304,7 +305,7 @@ fun HomeScreen(
                                 .padding(16.dp)
                         ) {
                             Text(
-                                text = state.tvMazeError,
+                                text = errorMessage,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.bodyMedium
                             )
