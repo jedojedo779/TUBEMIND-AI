@@ -95,6 +95,9 @@ fun HomeScreen(
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
         ) {
+            // ============================================================
+            // ITEM 1: HERO SECTION (Title + Legal Disclaimer)
+            // ============================================================
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,141 +165,148 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
             }
 
+            // ============================================================
+            // ITEM 2: TVmaze SEARCH SECTION (PROMINENT AT TOP)
+            // ============================================================
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
-                ) {
-                    Column(
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Section Title
+                    Text(
+                        text = "🎬 البحث عن مسلسل",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+
+                    // Search Card
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(bottom = 12.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                        ),
+                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
                     ) {
-                        Text(
-                            text = "البحث عن مسلسل",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = state.tvMazeQuery,
-                            onValueChange = { viewModel.onTvMazeQueryChanged(it) },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = {
-                                Text(
-                                    text = "اكتب اسم المسلسل",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            },
-                            singleLine = true,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Search
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    keyboardController?.hide()
-                                    viewModel.searchTvMaze()
-                                }
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Button(
-                            onClick = {
-                                keyboardController?.hide()
-                                viewModel.searchTvMaze()
-                            },
-                            enabled = !state.isTvMazeSearching,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
+                                .padding(16.dp)
                         ) {
-                            if (state.isTvMazeSearching) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.5.dp
+                            // Search Input Field
+                            OutlinedTextField(
+                                value = state.tvMazeQuery,
+                                onValueChange = { viewModel.onTvMazeQueryChanged(it) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("tvmaze_search_input"),
+                                placeholder = {
+                                    Text(
+                                        text = "اكتب اسم المسلسل",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                },
+                                label = {
+                                    Text(text = "اسم المسلسل")
+                                },
+                                singleLine = true,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Search
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        keyboardController?.hide()
+                                        viewModel.searchTvMaze()
+                                    }
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(text = "جاري البحث...")
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Search Button
+                            Button(
+                                onClick = {
+                                    keyboardController?.hide()
+                                    viewModel.searchTvMaze()
+                                },
+                                enabled = !state.isTvMazeSearching,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("tvmaze_search_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "بحث",
-                                    fontWeight = FontWeight.SemiBold
-                                )
+                            ) {
+                                if (state.isTvMazeSearching) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.5.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "جاري البحث...",
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "بحث",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
                 }
             }
 
-            if (state.isTvMazeSearching) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "جاري البحث...",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            // ============================================================
+            // ITEM 3-5: TVmaze SEARCH RESULTS & ERROR HANDLING
+            // ============================================================
 
+            // Error Message
             if (state.tvMazeError != null) {
                 item {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 12.dp),
+                            .padding(bottom = 12.dp)
+                            .testTag("tvmaze_error_card"),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
                     ) {
                         Column(
                             modifier = Modifier
@@ -304,64 +314,113 @@ fun HomeScreen(
                                 .padding(16.dp)
                         ) {
                             Text(
-                                text = state.tvMazeError ?: "حدث خطأ غير معروف",
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "⚠️ ${state.tvMazeError ?: "حدث خطأ غير معروف"}",
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
                                 onClick = { viewModel.retryTvMaze() },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error
+                                )
                             ) {
-                                Text(text = "إعادة المحاولة")
+                                Text(text = "إعادة المحاولة", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
             }
 
+            // Loading Indicator
+            if (state.isTvMazeSearching && state.tvMazeResults.isEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "جاري البحث عن المسلسلات...",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            // Search Results
             if (state.tvMazeResults.isNotEmpty()) {
                 item {
                     Text(
-                        text = "النتائج",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "نتائج البحث (${state.tvMazeResults.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
                     )
                 }
 
-                items(state.tvMazeResults) { result ->
+                items(state.tvMazeResults, key = { it.show.id }) { result ->
                     val show = result.show
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clickable { viewModel.loadTvMazeEpisodes(result) },
+                            .padding(vertical = 8.dp)
+                            .clickable { viewModel.loadTvMazeEpisodes(result) }
+                            .testTag("tvmaze_result_${show.id}"),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            AsyncImage(
-                                model = show.image?.medium ?: R.drawable.ic_app_icon_fg,
-                                contentDescription = show.name ?: "مسلسل",
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop
-                            )
+                            // Show Image
+                            if (show.image?.medium != null) {
+                                AsyncImage(
+                                    model = show.image.medium,
+                                    contentDescription = show.name ?: "مسلسل",
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(10.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(80.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(40.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
 
-                            Spacer(modifier = Modifier.width(12.dp))
-
+                            // Show Info
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = show.name ?: "اسم المسلسل",
@@ -374,7 +433,7 @@ fun HomeScreen(
 
                                 if (!show.premiered.isNullOrBlank()) {
                                     Text(
-                                        text = show.premiered,
+                                        text = "بدأ: ${show.premiered}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -382,44 +441,85 @@ fun HomeScreen(
 
                                 if (!show.language.isNullOrBlank()) {
                                     Text(
-                                        text = show.language,
+                                        text = "اللغة: ${show.language}",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
 
                                 if (!show.genres.isNullOrEmpty()) {
                                     Text(
                                         text = show.genres.joinToString(" • "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
+
+                            // Click hint
+                            Icon(
+                                imageVector = Icons.Default.PlayCircle,
+                                contentDescription = "اختر",
+                                modifier = Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
+
+                item {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
 
-            if (state.tvMazeResults.isEmpty() && !state.isTvMazeSearching && state.tvMazeError == null && state.tvMazeQuery.isNotBlank()) {
+            // No Results Message
+            if (state.tvMazeResults.isEmpty() && 
+                !state.isTvMazeSearching && 
+                state.tvMazeError == null && 
+                state.tvMazeQuery.isNotBlank()) {
                 item {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 16.dp),
+                            .padding(vertical = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "لم توجد نتائج",
+                            text = "🔍 لم توجد نتائج لاسم \"${state.tvMazeQuery}\"",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
 
+            // Divider between sections
+            if (state.tvMazeQuery.isNotBlank()) {
+                item {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                }
+            }
+
+            // ============================================================
+            // ITEM N: URL ANALYSIS SECTION (Original - Kept Intact)
+            // ============================================================
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "📎 تحليل الرابط",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+
                     OutlinedTextField(
                         value = state.urlInput,
                         onValueChange = { viewModel.onUrlChanged(it) },
@@ -431,6 +531,9 @@ fun HomeScreen(
                                 text = stringResource(R.string.url_input_hint),
                                 style = MaterialTheme.typography.bodyMedium
                             )
+                        },
+                        label = {
+                            Text(text = "أدخل رابط الفيديو أو الموقع")
                         },
                         leadingIcon = {
                             Icon(
@@ -489,7 +592,7 @@ fun HomeScreen(
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Button(
                         onClick = {
