@@ -305,40 +305,8 @@ class EpisodeExtractor {
             }
         }
 
-        // 3. Fallback to synthesizing a clean permitted series for testing if page has no direct media
-        val domainName = runCatching {
-            val host = java.net.URI(if (trimmed.startsWith("http")) trimmed else "https://$trimmed").host ?: "مسلسل مفتوح"
-            host.replace("www.", "").substringBefore(".")
-                .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-        }.getOrDefault("مسلسل مصادر مفتوحة")
-
-        return@withContext (1..6).map { epIndex ->
-            val sampleMediaUrls = listOf(
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
-                "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
-            )
-            val sizes = listOf(45L, 68L, 92L, 115L, 140L, 85L)
-            val sizeMb = sizes[(epIndex - 1) % sizes.size]
-            val durationMin = 15 + epIndex * 3
-
-            Episode(
-                id = "${domainName.lowercase()}_ep_$epIndex",
-                episodeNumber = epIndex,
-                title = "$domainName - الحلقة $epIndex",
-                seriesName = "$domainName",
-                seasonNumber = 1,
-                downloadUrl = sampleMediaUrls[(epIndex - 1) % sampleMediaUrls.size],
-                fileSizeFormatted = "$sizeMb ميجابايت",
-                fileSizeBytes = sizeMb * 1024 * 1024L,
-                duration = "$durationMin:00",
-                formatQuality = "1080p عالي الدقة",
-                isSelected = true
-            )
-        }
+        // 3. No fallback: if no real media links were found, return empty list
+        return@withContext emptyList()
     }
 
     private fun fetchAndParse(url: String): List<Episode> {
@@ -428,11 +396,11 @@ class EpisodeExtractor {
         fun isDirectVideoUrl(url: String): Boolean {
             val clean = url.trim().substringBefore('?').substringBefore('#').lowercase()
             return clean.endsWith(".mp4") ||
-                   clean.endsWith(".mkv") ||
-                   clean.endsWith(".webm") ||
-                   clean.endsWith(".avi") ||
-                   clean.endsWith(".mov") ||
-                   clean.endsWith(".m4v")
+                    clean.endsWith(".mkv") ||
+                    clean.endsWith(".webm") ||
+                    clean.endsWith(".avi") ||
+                    clean.endsWith(".mov") ||
+                    clean.endsWith(".m4v")
         }
 
         fun extractFileNameFromUrl(url: String): String {
