@@ -53,6 +53,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -988,17 +991,119 @@ fun HomeScreen(
                     }
                 }
 
-                items(state.detectedEpisodes, key = { it.id }) { ep ->
-                    val isChecked = state.selectedEpisodeIds.contains(ep.id)
-                    EpisodeCard(
-                        episode = ep,
-                        isSelected = isChecked,
-                        onToggleSelect = { viewModel.toggleEpisodeSelection(ep.id) },
-                        modifier = Modifier.padding(vertical = 4.dp)
+                // ============================================================
+// TVmaze EPISODES GROUPED BY SEASON
+// ============================================================
+
+val episodesBySeason =
+    state.detectedEpisodes
+        .groupBy { it.seasonNumber }
+        .toSortedMap()
+
+episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
+
+    item(
+        key = "season_$seasonNumber"
+    ) {
+        var isSeasonExpanded by remember(seasonNumber) {
+            mutableStateOf(
+                seasonNumber == episodesBySeason.keys.first()
+            )
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor =
+                    MaterialTheme.colorScheme.primaryContainer
+                        .copy(alpha = 0.30f)
+            ),
+            border = BorderStroke(
+                1.dp,
+                MaterialTheme.colorScheme.primary
+                    .copy(alpha = 0.35f)
+            )
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            isSeasonExpanded =
+                                !isSeasonExpanded
+                        }
+                        .padding(16.dp),
+                    verticalAlignment =
+                        Alignment.CenterVertically,
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween
+                ) {
+
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "الموسم $seasonNumber",
+                            style =
+                                MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            text = "${seasonEpisodes.size} حلقات",
+                            style =
+                                MaterialTheme.typography.bodySmall,
+                            color =
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant
+                        )
+                    }
+
+                    Text(
+                        text =
+                            if (isSeasonExpanded) "▼"
+                            else "▶",
+                        color =
+                            MaterialTheme.colorScheme.primary
                     )
                 }
-            } else if (!state.isAnalyzing && state.statusMessage != null) {
-                item {
+
+                if (isSeasonExpanded) {
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 8.dp,
+                                end = 8.dp,
+                                bottom = 8.dp
+                            )
+                    ) {
+
+                        seasonEpisodes
+                            .sortedBy { it.episodeNumber }
+                            .forEach { ep ->
+
+                                val isChecked =
+                                    state.selectedEpisodeIds
+                                        .contains(ep.id)
+
+                                EpisodeCard(
+                                    episode = ep,
+                                    isSelected = isChecked,
+                                    onToggleSelect = {
+                                        viewModel
+                                            .toggleEpisodeSelection(
+                                                ep.id
+                                            )
+                                    },
+                                   
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
