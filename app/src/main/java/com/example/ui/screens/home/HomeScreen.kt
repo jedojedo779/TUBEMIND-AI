@@ -1851,7 +1851,7 @@ fun HomeScreen(
                                                         sources = episodeSources
                                                     )
                                                 } else {
-                                                    val hasSourceScanMessage =
+                                                    val isScanning =
                                                         ep.fileSizeFormatted ==
                                                             "جاري فحص مصادر التنزيل..."
 
@@ -1870,22 +1870,47 @@ fun HomeScreen(
                                                                 .surfaceVariant
                                                                 .copy(alpha = 0.45f)
                                                     ) {
-                                                        Text(
-                                                            text =
-                                                                if (hasSourceScanMessage) {
-                                                                    "🔎 جاري فحص مصادر التنزيل القانونية..."
-                                                                } else {
-                                                                    "ℹ️ لم يتم العثور على مصدر تنزيل قانوني لهذه الحلقة حاليًا."
-                                                                },
-                                                            style =
-                                                                MaterialTheme.typography
-                                                                    .labelSmall,
-                                                            color =
-                                                                MaterialTheme.colorScheme
-                                                                    .onSurfaceVariant,
-                                                            modifier =
-                                                                Modifier.padding(10.dp)
-                                                        )
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(8.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Text(
+                                                                text =
+                                                                    if (isScanning) {
+                                                                        "🔎 جاري فحص مصادر التنزيل..."
+                                                                    } else {
+                                                                        "لم يتم فحص مصادر هذه الحلقة بعد"
+                                                                    },
+                                                                style =
+                                                                    MaterialTheme.typography.labelSmall,
+                                                                color =
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+
+                                                            if (!isScanning) {
+                                                                OutlinedButton(
+                                                                    onClick = {
+                                                                        viewModel.resolveEpisodeSources(ep.id)
+                                                                    },
+                                                                    contentPadding = PaddingValues(
+                                                                        horizontal = 12.dp,
+                                                                        vertical = 4.dp
+                                                                    )
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Filled.Search,
+                                                                        contentDescription = null,
+                                                                        modifier = Modifier.size(16.dp)
+                                                                    )
+                                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                                    Text("فحص المصادر")
+                                                                }
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
