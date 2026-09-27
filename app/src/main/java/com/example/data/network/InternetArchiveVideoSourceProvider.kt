@@ -1,6 +1,8 @@
 package com.example.data.network
 
 import com.example.data.model.Episode
+import com.example.data.model.EpisodeSource
+import com.example.data.model.SourceType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -17,22 +19,36 @@ class InternetArchiveVideoSourceProvider(
         seasonNumber: Int,
         episodeNumber: Int,
         episodeTitle: String
-    ): Episode? = withContext(Dispatchers.IO) {
+    ): Episode? {
+
+        val sources =
+            findEpisodeSources(
+                seriesName = seriesName,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber,
+                episodeTitle = episodeTitle
+            )
+
+        return sources.firstOrNull()
+    }
+
+    override suspend fun findEpisodeSources(
+        seriesName: String,
+        seasonNumber: Int,
+        episodeNumber: Int,
+        episodeTitle: String
+    ): List<Episode> = withContext(Dispatchers.IO) {
 
         try {
-
-            /*
-             * نستخدم أكثر من صيغة بحث بدل البحث المطابق حرفيًا.
-             *
-             * الهدف هو العثور على مواد فيديو موجودة في
-             * Internet Archive وتحمل إشارة واضحة إلى
-             * Public Domain أو Creative Commons.
-             */
 
             val queries = buildList {
 
                 add(
-                    "\"${seriesName}\" \"S${seasonNumber.toString().padStart(2, '0')}E${episodeNumber.toString().padStart(2, '0')}\""
+                    "\"${seriesName}\" \"S${
+                        seasonNumber.toString().padStart(2, '0')
+                    }E${
+                        episodeNumber.toString().padStart(2, '0')
+                    }\""
                 )
 
                 if (episodeTitle.isNotBlank()) {
@@ -45,6 +61,12 @@ class InternetArchiveVideoSourceProvider(
                     "\"${seriesName}\" \"${episodeNumber}\""
                 )
             }
+
+            val results =
+                mutableListOf<Episode>()
+
+            val knownUrls =
+                mutableSetOf<String>()
 
             for (query in queries) {
 
@@ -84,11 +106,15 @@ class InternetArchiveVideoSourceProvider(
                             JSONObject(body)
 
                         val responseObject =
-                            searchJson.optJSONObject("response")
+                            searchJson.optJSONObject(
+                                "response"
+                            )
                                 ?: return@use
 
                         val docs =
-                            responseObject.optJSONArray("docs")
+                            responseObject.optJSONArray(
+                                "docs"
+                            )
                                 ?: return@use
 
                         for (i in 0 until docs.length()) {
@@ -98,10 +124,11 @@ class InternetArchiveVideoSourceProvider(
                                     ?: continue
 
                             val identifier =
-                                item.optString("identifier")
-                                    .takeIf {
-                                        it.isNotBlank()
-                                    }
+                                item.optString(
+                                    "identifier"
+                                ).takeIf {
+                                    it.isNotBlank()
+                                }
                                     ?: continue
 
                             val metadataUrl =
@@ -113,25 +140,29 @@ class InternetArchiveVideoSourceProvider(
                                     .get()
                                     .build()
 
-                            client.newCall(metadataRequest)
+                            client.newCall(
+                                metadataRequest
+                            )
                                 .execute()
                                 .use { metadataResponse ->
 
-                                    if (!metadataResponse.isSuccessful) {
+                                    if (
+                                        !metadataResponse.isSuccessful
+                                    ) {
                                         return@use
                                     }
 
                                     val metadataBody =
-                                        metadataResponse.body?.string()
+                                        metadataResponse
+                                            .body
+                                            ?.string()
                                             ?: return@use
 
                                     val metadataJson =
-                                        JSONObject(metadataBody)
+                                        JSONObject(
+                                            metadataBody
+                                        )
 
-                                    /*
-                                     * نتحقق من الترخيص قبل استخدام
-                                     * أي ملف فيديو.
-                                     */
                                     val rightsText =
                                         buildString {
 
@@ -185,6 +216,12 @@ class InternetArchiveVideoSourceProvider(
                                         )
                                             ?: return@use
 
+                                    val itemTitle =
+                                        item.optString(
+                                            "title",
+                                            ""
+                                        )
+
                                     for (
                                         fileIndex in
                                         0 until files.length()
@@ -210,17 +247,6 @@ class InternetArchiveVideoSourceProvider(
                                             continue
                                         }
 
-                                        /*
-                                         * نتأكد أيضًا أن الملف
-                                         * مرتبط بالنتيجة التي
-                                         * بحثنا عنها قبل اعتماده.
-                                         */
-                                        val itemTitle =
-                                            item.optString(
-                                                "title",
-                                                ""
-                                            )
-
                                         if (
                                             !matchesEpisode(
                                                 itemTitle =
@@ -243,7 +269,17 @@ class InternetArchiveVideoSourceProvider(
                                         val downloadUrl =
                                             "https://archive.org/download/" +
                                                     "$identifier/" +
-                                                    encodePath(fileName)
+                                                    encodePath(
+                                                        fileName
+                                                    )
+
+                                        if (
+                                            !knownUrls.add(
+                                                downloadUrl
+                                            )
+                                        ) {
+                                            continue
+                                        }
 
                                         val size =
                                             file.optString(
@@ -264,40 +300,81 @@ class InternetArchiveVideoSourceProvider(
                                                 }
                                             }
 
-                                        return@withContext Episode(
+                                        val sourceName =
+                                            if (
+                                                identifier.isNotBlank()
+                                            ) {
+                                                "Internet Archive — $identifier"
+                                            } else {
+                                                "Internet Archive"
+                                            }
 
-                                            id =
-                                                "ia_${identifier}_$episodeNumber",
+                                        results.add(
+                                            Episode(
+                                                id =
+                                                    "ia_${identifier}_${episodeNumber}_${results.size}",
 
-                                            episodeNumber =
-                                                episodeNumber,
+                                                episodeNumber =
+                                                    episodeNumber,
 
-                                            title =
-                                                title,
+                                                title =
+                                                    title,
 
-                                            seriesName =
-                                                seriesName,
+                                                seriesName =
+                                                    seriesName,
 
-                                            seasonNumber =
-                                                seasonNumber,
+                                                seasonNumber =
+                                                    seasonNumber,
 
-                                            downloadUrl =
-                                                downloadUrl,
+                                                downloadUrl =
+                                                    downloadUrl,
 
-                                            fileSizeFormatted =
-                                                formatFileSize(size),
+                                                sources =
+                                                    listOf(
+                                                        EpisodeSource(
+                                                            id =
+                                                                "ia_source_${identifier}_${results.size}",
 
-                                            fileSizeBytes =
-                                                size,
+                                                            name =
+                                                                sourceName,
 
-                                            duration =
-                                                "غير محدد",
+                                                            url =
+                                                                downloadUrl,
 
-                                            formatQuality =
-                                                "Internet Archive",
+                                                            type =
+                                                                SourceType.DOWNLOAD,
 
-                                            isSelected =
-                                                true
+                                                            isDirectDownload =
+                                                                true,
+
+                                                            requiresSubscription =
+                                                                false,
+
+                                                            requiresPurchase =
+                                                                false,
+
+                                                            description =
+                                                                "تنزيل مباشر من مادة مرخصة قانونيًا"
+                                                        )
+                                                    ),
+
+                                                fileSizeFormatted =
+                                                    formatFileSize(
+                                                        size
+                                                    ),
+
+                                                fileSizeBytes =
+                                                    size,
+
+                                                duration =
+                                                    "غير محدد",
+
+                                                formatQuality =
+                                                    "Internet Archive",
+
+                                                isSelected =
+                                                    true
+                                            )
                                         )
                                     }
                                 }
@@ -305,11 +382,13 @@ class InternetArchiveVideoSourceProvider(
                     }
             }
 
-            null
+            results.distinctBy {
+                it.downloadUrl
+            }
 
         } catch (_: Exception) {
 
-            null
+            emptyList()
         }
     }
 
@@ -334,10 +413,6 @@ class InternetArchiveVideoSourceProvider(
                 )
                 .trim()
 
-        /*
-         * إذا كان اسم المسلسل موجودًا في النتيجة،
-         * فهذا مؤشر جيد على التطابق.
-         */
         val seriesMatches =
             normalizedSeries.isBlank() ||
                     combinedText.contains(
@@ -365,10 +440,6 @@ class InternetArchiveVideoSourceProvider(
         val seasonEpisodeCode =
             "$seasonCode$episodeCode"
 
-        /*
-         * لو كانت النتيجة تحتوي S01E01 أو 1x01
-         * نستخدمها كدليل قوي على التطابق.
-         */
         val hasStandardEpisodeCode =
             combinedText.contains(
                 seasonEpisodeCode
@@ -381,9 +452,6 @@ class InternetArchiveVideoSourceProvider(
             return true
         }
 
-        /*
-         * نحاول مطابقة عنوان الحلقة إذا كان متاحًا.
-         */
         if (episodeTitle.isNotBlank()) {
 
             val normalizedTitle =
@@ -401,10 +469,6 @@ class InternetArchiveVideoSourceProvider(
             }
         }
 
-        /*
-         * إذا لم يكن هناك ترميز واضح للحلقة
-         * ولا عنوان الحلقة، لا نعتمد الملف.
-         */
         return false
     }
 
