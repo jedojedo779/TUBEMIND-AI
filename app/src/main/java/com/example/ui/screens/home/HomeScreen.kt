@@ -89,26 +89,43 @@ fun HomeScreen(
     val totalSelectedSize = state.detectedEpisodes
         .filter { state.selectedEpisodeIds.contains(it.id) }
         .sumOf { it.fileSizeBytes }
+
     val formattedTotalSize = formatTotalBytes(totalSelectedSize)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp)
+            contentPadding = PaddingValues(
+                top = 16.dp,
+                bottom = 100.dp
+            )
         ) {
+
             // ============================================================
-            // ITEM 1: HERO SECTION (Title + Legal Disclaimer)
+            // ITEM 1: HERO SECTION
             // ============================================================
+
             item {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .background(
+                                    MaterialTheme.colorScheme.primaryContainer
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -118,16 +135,26 @@ fun HomeScreen(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Spacer(
+                            modifier = Modifier.width(12.dp)
+                        )
+
                         Column {
+
                             Text(
-                                text = stringResource(R.string.home_hero_title),
+                                text = stringResource(
+                                    R.string.home_hero_title
+                                ),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+
                             Text(
-                                text = stringResource(R.string.app_name),
+                                text = stringResource(
+                                    R.string.app_name
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
@@ -135,49 +162,71 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(
+                        modifier = Modifier.height(10.dp)
+                    )
+
                     Text(
-                        text = stringResource(R.string.home_hero_subtitle),
+                        text = stringResource(
+                            R.string.home_hero_subtitle
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(
+                        modifier = Modifier.height(14.dp)
+                    )
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                            .copy(alpha = 0.45f)
                     ) {
+
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Spacer(
+                                modifier = Modifier.width(10.dp)
+                            )
+
                             Text(
-                                text = stringResource(R.string.legal_disclaimer),
+                                text = stringResource(
+                                    R.string.legal_disclaimer
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(
+                        modifier = Modifier.height(20.dp)
+                    )
                 }
             }
 
             // ============================================================
-            // ITEM 2: TVmaze SEARCH SECTION (PROMINENT AT TOP)
+            // ITEM 2: TVmaze SEARCH
             // ============================================================
+
             item {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Section Title
+
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
                     Text(
                         text = "🎬 البحث عن مسلسل",
                         style = MaterialTheme.typography.titleLarge,
@@ -186,29 +235,39 @@ fun HomeScreen(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
 
-                    // Search Card
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp),
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                            containerColor =
+                                MaterialTheme.colorScheme.primaryContainer
+                                    .copy(alpha = 0.25f)
                         ),
-                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                        border = BorderStroke(
+                            2.dp,
+                            MaterialTheme.colorScheme.primary
+                                .copy(alpha = 0.4f)
+                        )
                     ) {
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp)
                         ) {
-                            // Search Input Field
+
                             OutlinedTextField(
                                 value = state.tvMazeQuery,
-                                onValueChange = { viewModel.onTvMazeQueryChanged(it) },
+                                onValueChange = {
+                                    viewModel.onTvMazeQueryChanged(it)
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("tvmaze_search_input"),
+                                    .testTag(
+                                        "tvmaze_search_input"
+                                    ),
                                 placeholder = {
                                     Text(
                                         text = "اكتب اسم المسلسل",
@@ -216,7 +275,9 @@ fun HomeScreen(
                                     )
                                 },
                                 label = {
-                                    Text(text = "اسم المسلسل")
+                                    Text(
+                                        text = "اسم المسلسل"
+                                    )
                                 },
                                 singleLine = true,
                                 leadingIcon = {
@@ -238,14 +299,17 @@ fun HomeScreen(
                                 ),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                    focusedBorderColor =
+                                        MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor =
+                                        MaterialTheme.colorScheme.outlineVariant
                                 )
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(
+                                modifier = Modifier.height(14.dp)
+                            )
 
-                            // Search Button
                             Button(
                                 onClick = {
                                     keyboardController?.hide()
@@ -255,51 +319,71 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp)
-                                    .testTag("tvmaze_search_button"),
+                                    .testTag(
+                                        "tvmaze_search_button"
+                                    ),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary
+                                    containerColor =
+                                        MaterialTheme.colorScheme.primary
                                 )
                             ) {
+
                                 if (state.isTvMazeSearching) {
+
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(22.dp),
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color =
+                                            MaterialTheme.colorScheme.onPrimary,
                                         strokeWidth = 2.5.dp
                                     )
-                                    Spacer(modifier = Modifier.width(10.dp))
+
+                                    Spacer(
+                                        modifier = Modifier.width(10.dp)
+                                    )
+
                                     Text(
                                         text = "جاري البحث...",
                                         fontWeight = FontWeight.SemiBold
                                     )
+
                                 } else {
+
                                     Icon(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = null,
                                         modifier = Modifier.size(20.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Spacer(
+                                        modifier = Modifier.width(8.dp)
+                                    )
+
                                     Text(
                                         text = "بحث",
                                         fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.labelLarge
+                                        style =
+                                            MaterialTheme.typography.labelLarge
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(
+                        modifier = Modifier.height(12.dp)
+                    )
                 }
             }
 
             // ============================================================
-            // ITEM 3-5: TVmaze SEARCH RESULTS & ERROR HANDLING
+            // TVmaze ERROR
             // ============================================================
 
-            // Error Message
             if (state.tvMazeError != null) {
+
                 item {
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -307,40 +391,68 @@ fun HomeScreen(
                             .testTag("tvmaze_error_card"),
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                            containerColor =
+                                MaterialTheme.colorScheme.errorContainer
+                                    .copy(alpha = 0.3f)
                         ),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+                        border = BorderStroke(
+                            1.5.dp,
+                            MaterialTheme.colorScheme.error
+                                .copy(alpha = 0.5f)
+                        )
                     ) {
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp)
                         ) {
+
                             Text(
-                                text = "⚠️ ${state.tvMazeError ?: "حدث خطأ غير معروف"}",
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                text =
+                                    "⚠️ ${state.tvMazeError ?: "حدث خطأ غير معروف"}",
+                                color =
+                                    MaterialTheme.colorScheme.onErrorContainer,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Spacer(
+                                modifier = Modifier.height(10.dp)
+                            )
+
                             Button(
-                                onClick = { viewModel.retryTvMaze() },
+                                onClick = {
+                                    viewModel.retryTvMaze()
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.error
+                                    containerColor =
+                                        MaterialTheme.colorScheme.error
                                 )
                             ) {
-                                Text(text = "إعادة المحاولة", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "إعادة المحاولة",
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Loading Indicator
-            if (state.isTvMazeSearching && state.tvMazeResults.isEmpty()) {
+            // ============================================================
+            // TVmaze LOADING
+            // ============================================================
+
+            if (
+                state.isTvMazeSearching &&
+                state.tvMazeResults.isEmpty()
+            ) {
+
                 item {
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -348,230 +460,397 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
+
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.5.dp
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Spacer(
+                            modifier = Modifier.width(12.dp)
+                        )
+
                         Text(
                             text = "جاري البحث عن المسلسلات...",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color =
+                                MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
 
-            // Search Results
+            // ============================================================
+            // TVmaze SEARCH RESULTS
+            // ============================================================
+
             if (state.tvMazeResults.isNotEmpty()) {
+
                 item {
+
                     Text(
-                        text = "نتائج البحث (${state.tvMazeResults.size})",
+                        text =
+                            "نتائج البحث (${state.tvMazeResults.size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
+                        modifier = Modifier.padding(
+                            top = 12.dp,
+                            bottom = 12.dp
+                        )
                     )
                 }
 
-                items(state.tvMazeResults, key = { it.show.id }) { result ->
+                items(
+                    state.tvMazeResults,
+                    key = { it.show.id }
+                ) { result ->
+
                     val show = result.show
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
-                            .clickable { viewModel.loadTvMazeEpisodes(result) }
-                            .testTag("tvmaze_result_${show.id}"),
+                            .clickable {
+                                viewModel.loadTvMazeEpisodes(result)
+                            }
+                            .testTag(
+                                "tvmaze_result_${show.id}"
+                            ),
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
+                            containerColor =
+                                MaterialTheme.colorScheme.surface
                         ),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        border = BorderStroke(
+                            1.5.dp,
+                            MaterialTheme.colorScheme.primary
+                                .copy(alpha = 0.3f)
+                        )
                     ) {
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalAlignment =
+                                Alignment.CenterVertically,
+                            horizontalArrangement =
+                                Arrangement.spacedBy(12.dp)
                         ) {
-                            // Show Image
+
                             if (show.image?.medium != null) {
+
                                 AsyncImage(
                                     model = show.image.medium,
-                                    contentDescription = show.name ?: "مسلسل",
+                                    contentDescription =
+                                        show.name ?: "مسلسل",
                                     modifier = Modifier
                                         .size(80.dp)
-                                        .clip(RoundedCornerShape(10.dp)),
+                                        .clip(
+                                            RoundedCornerShape(10.dp)
+                                        ),
                                     contentScale = ContentScale.Crop
                                 )
+
                             } else {
+
                                 Box(
                                     modifier = Modifier
                                         .size(80.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                    contentAlignment = Alignment.Center
+                                        .clip(
+                                            RoundedCornerShape(10.dp)
+                                        )
+                                        .background(
+                                            MaterialTheme.colorScheme
+                                                .surfaceVariant
+                                        ),
+                                    contentAlignment =
+                                        Alignment.Center
                                 ) {
+
                                     Icon(
-                                        imageVector = Icons.Default.PlayCircle,
+                                        imageVector =
+                                            Icons.Default.PlayCircle,
                                         contentDescription = null,
-                                        modifier = Modifier.size(40.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        modifier =
+                                            Modifier.size(40.dp),
+                                        tint =
+                                            MaterialTheme.colorScheme
+                                                .onSurfaceVariant
                                     )
                                 }
                             }
 
-                            // Show Info
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
                                 Text(
-                                    text = show.name ?: "اسم المسلسل",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    text =
+                                        show.name ?: "اسم المسلسل",
+                                    style =
+                                        MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color =
+                                        MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow =
+                                        TextOverflow.Ellipsis
                                 )
 
-                                if (!show.premiered.isNullOrBlank()) {
+                                if (
+                                    !show.premiered.isNullOrBlank()
+                                ) {
+
                                     Text(
-                                        text = "بدأ: ${show.premiered}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text =
+                                            "بدأ: ${show.premiered}",
+                                        style =
+                                            MaterialTheme.typography.bodySmall,
+                                        color =
+                                            MaterialTheme.colorScheme
+                                                .onSurfaceVariant
                                     )
                                 }
 
-                                if (!show.language.isNullOrBlank()) {
+                                if (
+                                    !show.language.isNullOrBlank()
+                                ) {
+
                                     Text(
-                                        text = "اللغة: ${show.language}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium
+                                        text =
+                                            "اللغة: ${show.language}",
+                                        style =
+                                            MaterialTheme.typography.bodySmall,
+                                        color =
+                                            MaterialTheme.colorScheme.primary,
+                                        fontWeight =
+                                            FontWeight.Medium
                                     )
                                 }
 
-                                if (!show.genres.isNullOrEmpty()) {
+                                if (
+                                    !show.genres.isNullOrEmpty()
+                                ) {
+
                                     Text(
-                                        text = show.genres.joinToString(" • "),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
+                                        text =
+                                            show.genres.joinToString(
+                                                " • "
+                                            ),
+                                        style =
+                                            MaterialTheme.typography.labelSmall,
+                                        color =
+                                            MaterialTheme.colorScheme.secondary,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow =
+                                            TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            // Click hint
                             Icon(
-                                imageVector = Icons.Default.PlayCircle,
+                                imageVector =
+                                    Icons.Default.PlayCircle,
                                 contentDescription = "اختر",
-                                modifier = Modifier.size(24.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                modifier =
+                                    Modifier.size(24.dp),
+                                tint =
+                                    MaterialTheme.colorScheme.primary
                             )
                         }
                     }
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(
+                        modifier = Modifier.height(16.dp)
+                    )
                 }
             }
 
-            // No Results Message
-            if (state.tvMazeResults.isEmpty() && 
-                !state.isTvMazeSearching && 
-                state.tvMazeError == null && 
-                state.tvMazeQuery.isNotBlank()) {
+            // ============================================================
+            // NO SEARCH RESULTS
+            // ============================================================
+
+            if (
+                state.tvMazeResults.isEmpty() &&
+                !state.isTvMazeSearching &&
+                state.tvMazeError == null &&
+                state.tvMazeQuery.isNotBlank()
+            ) {
+
                 item {
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {
+
                         Text(
-                            text = "🔍 لم توجد نتائج لاسم \"${state.tvMazeQuery}\"",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
+                            text =
+                                "🔍 لم توجد نتائج لاسم \"${state.tvMazeQuery}\"",
+                            style =
+                                MaterialTheme.typography.bodyMedium,
+                            color =
+                                MaterialTheme.colorScheme
+                                    .onSurfaceVariant,
+                            fontWeight =
+                                FontWeight.Medium
                         )
                     }
                 }
             }
 
-            // Divider between sections
+            // ============================================================
+            // DIVIDER
+            // ============================================================
+
             if (state.tvMazeQuery.isNotBlank()) {
+
                 item {
+
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        modifier =
+                            Modifier.padding(vertical = 16.dp),
+                        color =
+                            MaterialTheme.colorScheme
+                                .outlineVariant
+                                .copy(alpha = 0.3f)
                     )
                 }
             }
 
             // ============================================================
-            // ITEM N: URL ANALYSIS SECTION (Original - Kept Intact)
+            // URL ANALYSIS SECTION
             // ============================================================
+
             item {
-                Column(modifier = Modifier.fillMaxWidth()) {
+
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
                     Text(
                         text = "📎 تحليل الرابط",
-                        style = MaterialTheme.typography.titleLarge,
+                        style =
+                            MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        color =
+                            MaterialTheme.colorScheme.onSurface,
+                        modifier =
+                            Modifier.padding(bottom = 12.dp)
                     )
 
                     OutlinedTextField(
                         value = state.urlInput,
-                        onValueChange = { viewModel.onUrlChanged(it) },
+                        onValueChange = {
+                            viewModel.onUrlChanged(it)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("url_input_field"),
                         placeholder = {
                             Text(
-                                text = stringResource(R.string.url_input_hint),
-                                style = MaterialTheme.typography.bodyMedium
+                                text =
+                                    stringResource(
+                                        R.string.url_input_hint
+                                    ),
+                                style =
+                                    MaterialTheme.typography.bodyMedium
                             )
                         },
                         label = {
-                            Text(text = "أدخل رابط الفيديو أو الموقع")
+                            Text(
+                                text =
+                                    "أدخل رابط الفيديو أو الموقع"
+                            )
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.Search,
+                                imageVector =
+                                    Icons.Default.Search,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint =
+                                    MaterialTheme.colorScheme.primary
                             )
                         },
                         trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+
+                            Row(
+                                verticalAlignment =
+                                    Alignment.CenterVertically
+                            ) {
+
                                 if (state.urlInput.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { viewModel.clearUrl() },
-                                        modifier = Modifier.testTag("btn_clear_url")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Clear,
-                                            contentDescription = stringResource(R.string.clear_url)
-                                        )
-                                    }
-                                } else {
+
                                     IconButton(
                                         onClick = {
-                                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            val clip = clipboard.primaryClip
-                                            if (clip != null && clip.itemCount > 0) {
-                                                val text = clip.getItemAt(0).text?.toString() ?: ""
-                                                viewModel.onUrlChanged(text)
+                                            viewModel.clearUrl()
+                                        },
+                                        modifier =
+                                            Modifier.testTag(
+                                                "btn_clear_url"
+                                            )
+                                    ) {
+
+                                        Icon(
+                                            imageVector =
+                                                Icons.Default.Clear,
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.clear_url
+                                                )
+                                        )
+                                    }
+
+                                } else {
+
+                                    IconButton(
+                                        onClick = {
+
+                                            val clipboard =
+                                                context.getSystemService(
+                                                    Context.CLIPBOARD_SERVICE
+                                                ) as ClipboardManager
+
+                                            val clip =
+                                                clipboard.primaryClip
+
+                                            if (
+                                                clip != null &&
+                                                clip.itemCount > 0
+                                            ) {
+
+                                                val text =
+                                                    clip.getItemAt(0)
+                                                        .text
+                                                        ?.toString()
+                                                        ?: ""
+
+                                                viewModel.onUrlChanged(
+                                                    text
+                                                )
                                             }
                                         },
-                                        modifier = Modifier.testTag("btn_paste_url")
+                                        modifier =
+                                            Modifier.testTag(
+                                                "btn_paste_url"
+                                            )
                                     ) {
+
                                         Icon(
-                                            imageVector = Icons.Default.ContentPaste,
-                                            contentDescription = stringResource(R.string.paste_url)
+                                            imageVector =
+                                                Icons.Default.ContentPaste,
+                                            contentDescription =
+                                                stringResource(
+                                                    R.string.paste_url
+                                                )
                                         )
                                     }
                                 }
@@ -585,22 +864,33 @@ fun HomeScreen(
                         keyboardActions = KeyboardActions(
                             onSearch = {
                                 keyboardController?.hide()
-                                viewModel.analyzeUrl(onSuccess = onNavigateToEpisodes)
+                                viewModel.analyzeUrl(
+                                    onSuccess =
+                                        onNavigateToEpisodes
+                                )
                             }
                         ),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            focusedBorderColor =
+                                MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor =
+                                MaterialTheme.colorScheme
+                                    .outlineVariant
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(
+                        modifier = Modifier.height(14.dp)
+                    )
 
                     Button(
                         onClick = {
                             keyboardController?.hide()
-                            viewModel.analyzeUrl(onSuccess = onNavigateToEpisodes)
+                            viewModel.analyzeUrl(
+                                onSuccess =
+                                    onNavigateToEpisodes
+                            )
                         },
                         enabled = !state.isAnalyzing,
                         modifier = Modifier
@@ -609,38 +899,74 @@ fun HomeScreen(
                             .testTag("btn_analyze_url"),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
+                            containerColor =
+                                MaterialTheme.colorScheme.primary
                         )
                     ) {
+
                         if (state.isAnalyzing) {
+
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier =
+                                    Modifier.size(22.dp),
+                                color =
+                                    MaterialTheme.colorScheme.onPrimary,
                                 strokeWidth = 2.5.dp
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(text = stringResource(R.string.btn_analyzing))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+
+                            Spacer(
+                                modifier = Modifier.width(10.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+
                             Text(
-                                text = stringResource(R.string.btn_analyze),
-                                fontWeight = FontWeight.SemiBold
+                                text =
+                                    stringResource(
+                                        R.string.btn_analyzing
+                                    )
+                            )
+
+                        } else {
+
+                            Icon(
+                                imageVector =
+                                    Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                modifier =
+                                    Modifier.size(18.dp)
+                            )
+
+                            Spacer(
+                                modifier = Modifier.width(8.dp)
+                            )
+
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.btn_analyze
+                                    ),
+                                fontWeight =
+                                    FontWeight.SemiBold
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(
+                        modifier = Modifier.height(18.dp)
+                    )
                 }
             }
 
+            // ============================================================
+            // DIRECT VIDEO
+            // ============================================================
+
             if (state.directVideoInfo != null) {
-                val directInfo = state.directVideoInfo!!
+
+                val directInfo =
+                    state.directVideoInfo!!
+
                 item {
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -648,171 +974,343 @@ fun HomeScreen(
                             .testTag("direct_video_card"),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            containerColor =
+                                MaterialTheme.colorScheme
+                                    .primaryContainer
+                                    .copy(alpha = 0.45f)
                         ),
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        border = BorderStroke(
+                            1.5.dp,
+                            MaterialTheme.colorScheme.primary
+                        )
                     ) {
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(18.dp)
                         ) {
+
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    Arrangement.SpaceBetween,
+                                verticalAlignment =
+                                    Alignment.CenterVertically
                             ) {
+
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment =
+                                        Alignment.CenterVertically,
+                                    horizontalArrangement =
+                                        Arrangement.spacedBy(8.dp)
                                 ) {
+
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center
+                                            .background(
+                                                MaterialTheme.colorScheme
+                                                    .primary
+                                            ),
+                                        contentAlignment =
+                                            Alignment.Center
                                     ) {
+
                                         Icon(
-                                            imageVector = Icons.Default.PlayCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(22.dp)
+                                            imageVector =
+                                                Icons.Default.PlayCircle,
+                                            contentDescription =
+                                                null,
+                                            tint =
+                                                MaterialTheme.colorScheme
+                                                    .onPrimary,
+                                            modifier =
+                                                Modifier.size(22.dp)
                                         )
                                     }
+
                                     Column {
+
                                         Text(
-                                            text = stringResource(R.string.direct_video_detected_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            text =
+                                                stringResource(
+                                                    R.string.direct_video_detected_title
+                                                ),
+                                            style =
+                                                MaterialTheme.typography
+                                                    .titleSmall,
+                                            fontWeight =
+                                                FontWeight.Bold,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurface
                                         )
+
                                         Text(
-                                            text = stringResource(R.string.direct_video_ready_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text =
+                                                stringResource(
+                                                    R.string.direct_video_ready_hint
+                                                ),
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodySmall,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
                                         )
                                     }
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 4.dp)
+                                    shape =
+                                        RoundedCornerShape(8.dp),
+                                    color =
+                                        MaterialTheme.colorScheme
+                                            .primary,
+                                    modifier =
+                                        Modifier.padding(start = 4.dp)
                                 ) {
+
                                     Text(
-                                        text = directInfo.extension,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        text =
+                                            directInfo.extension,
+                                        style =
+                                            MaterialTheme.typography
+                                                .labelMedium,
+                                        fontWeight =
+                                            FontWeight.Bold,
+                                        color =
+                                            MaterialTheme.colorScheme
+                                                .onPrimary,
+                                        modifier =
+                                            Modifier.padding(
+                                                horizontal = 8.dp,
+                                                vertical = 4.dp
+                                            )
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(
+                                modifier =
+                                    Modifier.height(14.dp)
+                            )
 
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.fillMaxWidth()
+                                shape =
+                                    RoundedCornerShape(12.dp),
+                                color =
+                                    MaterialTheme.colorScheme.surface,
+                                modifier =
+                                    Modifier.fillMaxWidth()
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+
+                                Column(
+                                    modifier =
+                                        Modifier.padding(14.dp)
+                                ) {
+
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier =
+                                            Modifier.fillMaxWidth(),
+                                        horizontalArrangement =
+                                            Arrangement.SpaceBetween,
+                                        verticalAlignment =
+                                            Alignment.CenterVertically
                                     ) {
+
                                         Text(
-                                            text = stringResource(R.string.direct_video_file_name_label),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text =
+                                                stringResource(
+                                                    R.string.direct_video_file_name_label
+                                                ),
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodySmall,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
                                         )
+
                                         Text(
-                                            text = directInfo.fileName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            text =
+                                                directInfo.fileName,
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodyMedium,
+                                            fontWeight =
+                                                FontWeight.SemiBold,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurface,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(start = 8.dp)
+                                            overflow =
+                                                TextOverflow.Ellipsis,
+                                            modifier =
+                                                Modifier.padding(
+                                                    start = 8.dp
+                                                )
                                         )
                                     }
 
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(8.dp)
+                                    )
+
+                                    HorizontalDivider(
+                                        color =
+                                            MaterialTheme.colorScheme
+                                                .outlineVariant
+                                                .copy(alpha = 0.5f)
+                                    )
+
+                                    Spacer(
+                                        modifier =
+                                            Modifier.height(8.dp)
+                                    )
 
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier =
+                                            Modifier.fillMaxWidth(),
+                                        horizontalArrangement =
+                                            Arrangement.SpaceBetween,
+                                        verticalAlignment =
+                                            Alignment.CenterVertically
                                     ) {
+
                                         Text(
-                                            text = stringResource(R.string.direct_video_file_size_label),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text =
+                                                stringResource(
+                                                    R.string.direct_video_file_size_label
+                                                ),
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodySmall,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
                                         )
+
                                         Text(
-                                            text = directInfo.fileSizeFormatted,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            text =
+                                                directInfo.fileSizeFormatted,
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodyMedium,
+                                            fontWeight =
+                                                FontWeight.Bold,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .primary
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(
+                                modifier =
+                                    Modifier.height(14.dp)
+                            )
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier =
+                                    Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp)
                             ) {
+
                                 Button(
                                     onClick = {
-                                        viewModel.downloadDirectVideo(onNavigateToDownloads)
+                                        viewModel.downloadDirectVideo(
+                                            onNavigateToDownloads
+                                        )
                                     },
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
-                                        .testTag("btn_download_direct_video"),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary
-                                    )
+                                        .testTag(
+                                            "btn_download_direct_video"
+                                        ),
+                                    shape =
+                                        RoundedCornerShape(12.dp),
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor =
+                                                MaterialTheme.colorScheme
+                                                    .primary
+                                        )
                                 ) {
+
                                     Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector =
+                                            Icons.Default.Download,
+                                        contentDescription =
+                                            null,
+                                        modifier =
+                                            Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+
+                                    Spacer(
+                                        modifier =
+                                            Modifier.width(6.dp)
+                                    )
+
                                     Text(
-                                        text = stringResource(R.string.btn_download_direct_video),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold
+                                        text =
+                                            stringResource(
+                                                R.string.btn_download_direct_video
+                                            ),
+                                        style =
+                                            MaterialTheme.typography
+                                                .labelLarge,
+                                        fontWeight =
+                                            FontWeight.Bold
                                     )
                                 }
 
                                 OutlinedButton(
                                     onClick = {
-                                        viewModel.analyzeUrl(onSuccess = onNavigateToEpisodes)
+                                        viewModel.analyzeUrl(
+                                            onSuccess =
+                                                onNavigateToEpisodes
+                                        )
                                     },
                                     modifier = Modifier
                                         .height(48.dp)
-                                        .testTag("btn_view_in_episodes"),
-                                    shape = RoundedCornerShape(12.dp)
+                                        .testTag(
+                                            "btn_view_in_episodes"
+                                        ),
+                                    shape =
+                                        RoundedCornerShape(12.dp)
                                 ) {
+
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ListAlt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        imageVector =
+                                            Icons.AutoMirrored.Filled
+                                                .ListAlt,
+                                        contentDescription =
+                                            null,
+                                        modifier =
+                                            Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+
+                                    Spacer(
+                                        modifier =
+                                            Modifier.width(4.dp)
+                                    )
+
                                     Text(
-                                        text = stringResource(R.string.btn_view_in_episodes),
-                                        style = MaterialTheme.typography.labelMedium
+                                        text =
+                                            stringResource(
+                                                R.string.btn_view_in_episodes
+                                            ),
+                                        style =
+                                            MaterialTheme.typography
+                                                .labelMedium
                                     )
                                 }
                             }
@@ -821,56 +1319,134 @@ fun HomeScreen(
                 }
             }
 
+            // ============================================================
+            // SAMPLE SOURCES
+            // ============================================================
+
             item {
-                Column(modifier = Modifier.fillMaxWidth()) {
+
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+
                     Text(
-                        text = stringResource(R.string.sample_sources_header),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text =
+                            stringResource(
+                                R.string.sample_sources_header
+                            ),
+                        style =
+                            MaterialTheme.typography.titleSmall,
+                        fontWeight =
+                            FontWeight.SemiBold,
+                        color =
+                            MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Spacer(
+                        modifier = Modifier.height(10.dp)
+                    )
 
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp)
+                        horizontalArrangement =
+                            Arrangement.spacedBy(8.dp),
+                        contentPadding =
+                            PaddingValues(vertical = 4.dp)
                     ) {
+
                         items(viewModel.sampleSources) { sample ->
-                            val isSelected = state.urlInput == sample.url
+
+                            val isSelected =
+                                state.urlInput == sample.url
+
                             Surface(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    .clip(
                                         RoundedCornerShape(12.dp)
                                     )
-                                    .clickable { viewModel.selectSampleSource(sample) }
-                                    .testTag("sample_source_${sample.seriesName}"),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected)
+                                            MaterialTheme.colorScheme
+                                                .primary
+                                        else
+                                            MaterialTheme.colorScheme
+                                                .outlineVariant,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable {
+                                        viewModel.selectSampleSource(
+                                            sample
+                                        )
+                                    }
+                                    .testTag(
+                                        "sample_source_${sample.seriesName}"
+                                    ),
+                                color =
+                                    if (isSelected)
+                                        MaterialTheme.colorScheme
+                                            .primaryContainer
+                                    else
+                                        MaterialTheme.colorScheme
+                                            .surfaceVariant
+                                            .copy(alpha = 0.5f)
                             ) {
+
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier =
+                                        Modifier.padding(
+                                            horizontal = 14.dp,
+                                            vertical = 10.dp
+                                        ),
+                                    verticalAlignment =
+                                        Alignment.CenterVertically
                                 ) {
+
                                     Box(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+                                            .background(
+                                                if (isSelected)
+                                                    MaterialTheme.colorScheme
+                                                        .primary
+                                                else
+                                                    MaterialTheme.colorScheme
+                                                        .secondary
+                                            )
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    Spacer(
+                                        modifier =
+                                            Modifier.width(8.dp)
+                                    )
+
                                     Column {
+
                                         Text(
                                             text = sample.title,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                            style =
+                                                MaterialTheme.typography
+                                                    .labelMedium,
+                                            fontWeight =
+                                                FontWeight.SemiBold,
+                                            color =
+                                                if (isSelected)
+                                                    MaterialTheme.colorScheme
+                                                        .onPrimaryContainer
+                                                else
+                                                    MaterialTheme.colorScheme
+                                                        .onSurface
                                         )
+
                                         Text(
-                                            text = "${sample.episodes.size} حلقات • مجاني مرخص",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text =
+                                                "${sample.episodes.size} حلقات • مجاني مرخص",
+                                            style =
+                                                MaterialTheme.typography
+                                                    .labelSmall,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
                                         )
                                     }
                                 }
@@ -878,316 +1454,549 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(
+                        modifier = Modifier.height(20.dp)
+                    )
                 }
             }
 
+            // ============================================================
+            // DETECTED EPISODES
+            // ============================================================
+
             if (state.detectedEpisodes.isNotEmpty()) {
+
+                // --------------------------------------------------------
+                // Episodes banner
+                // --------------------------------------------------------
+
                 item {
+
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(
+                                RoundedCornerShape(16.dp)
+                            )
                             .border(
                                 1.5.dp,
                                 MaterialTheme.colorScheme.primary,
                                 RoundedCornerShape(16.dp)
                             )
-                            .clickable { onNavigateToEpisodes() }
-                            .testTag("banner_go_to_episodes"),
+                            .clickable {
+                                onNavigateToEpisodes()
+                            }
+                            .testTag(
+                                "banner_go_to_episodes"
+                            ),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            containerColor =
+                                MaterialTheme.colorScheme
+                                    .primaryContainer
+                                    .copy(alpha = 0.45f)
                         )
                     ) {
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement =
+                                Arrangement.SpaceBetween,
+                            verticalAlignment =
+                                Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+
+                            Column(
+                                modifier =
+                                    Modifier.weight(1f)
+                            ) {
+
                                 Text(
-                                    text = state.seriesTitle ?: stringResource(R.string.analysis_detected_header),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text =
+                                        state.seriesTitle
+                                            ?: stringResource(
+                                                R.string
+                                                    .analysis_detected_header
+                                            ),
+                                    style =
+                                        MaterialTheme.typography
+                                            .titleMedium,
+                                    fontWeight =
+                                        FontWeight.Bold,
+                                    color =
+                                        MaterialTheme.colorScheme
+                                            .onSurface
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Spacer(
+                                    modifier =
+                                        Modifier.height(4.dp)
+                                )
+
                                 Text(
-                                    text = stringResource(
-                                        R.string.detected_episodes_count,
-                                        state.detectedEpisodes.size
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
+                                    text =
+                                        stringResource(
+                                            R.string
+                                                .detected_episodes_count,
+                                            state.detectedEpisodes.size
+                                        ),
+                                    style =
+                                        MaterialTheme.typography
+                                            .bodySmall,
+                                    color =
+                                        MaterialTheme.colorScheme
+                                            .primary,
+                                    fontWeight =
+                                        FontWeight.SemiBold
                                 )
                             }
+
                             Button(
-                                onClick = onNavigateToEpisodes,
-                                modifier = Modifier.testTag("btn_open_episodes_list"),
-                                shape = RoundedCornerShape(10.dp)
+                                onClick =
+                                    onNavigateToEpisodes,
+                                modifier =
+                                    Modifier.testTag(
+                                        "btn_open_episodes_list"
+                                    ),
+                                shape =
+                                    RoundedCornerShape(10.dp)
                             ) {
+
                                 Text(
-                                    text = stringResource(R.string.episodes_screen_title),
-                                    style = MaterialTheme.typography.labelMedium
+                                    text =
+                                        stringResource(
+                                            R.string
+                                                .episodes_screen_title
+                                        ),
+                                    style =
+                                        MaterialTheme.typography
+                                            .labelMedium
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(14.dp)
+                    )
                 }
 
+                // --------------------------------------------------------
+                // Episodes header
+                // --------------------------------------------------------
+
                 item {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+
+                    Column(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                    ) {
+
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier =
+                                Modifier.fillMaxWidth(),
+                            horizontalArrangement =
+                                Arrangement.SpaceBetween,
+                            verticalAlignment =
+                                Alignment.CenterVertically
                         ) {
+
                             Column {
+
                                 Text(
-                                    text = stringResource(R.string.analysis_detected_header),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    text =
+                                        stringResource(
+                                            R.string
+                                                .analysis_detected_header
+                                        ),
+                                    style =
+                                        MaterialTheme.typography
+                                            .titleMedium,
+                                    fontWeight =
+                                        FontWeight.Bold,
+                                    color =
+                                        MaterialTheme.colorScheme
+                                            .onSurface
                                 )
+
                                 Text(
-                                    text = stringResource(
-                                        R.string.selected_count,
-                                        state.selectedEpisodeIds.size,
-                                        state.detectedEpisodes.size
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text =
+                                        stringResource(
+                                            R.string.selected_count,
+                                            state.selectedEpisodeIds.size,
+                                            state.detectedEpisodes.size
+                                        ),
+                                    style =
+                                        MaterialTheme.typography
+                                            .labelMedium,
+                                    color =
+                                        MaterialTheme.colorScheme
+                                            .onSurfaceVariant
                                 )
                             }
 
                             Row {
+
                                 TextButton(
-                                    onClick = { viewModel.selectAll() },
-                                    modifier = Modifier.testTag("btn_select_all")
+                                    onClick = {
+                                        viewModel.selectAll()
+                                    },
+                                    modifier =
+                                        Modifier.testTag(
+                                            "btn_select_all"
+                                        )
                                 ) {
+
                                     Text(
-                                        text = stringResource(R.string.btn_select_all),
-                                        style = MaterialTheme.typography.labelMedium
+                                        text =
+                                            stringResource(
+                                                R.string.btn_select_all
+                                            ),
+                                        style =
+                                            MaterialTheme.typography
+                                                .labelMedium
                                     )
                                 }
+
                                 TextButton(
-                                    onClick = { viewModel.deselectAll() },
-                                    modifier = Modifier.testTag("btn_deselect_all")
+                                    onClick = {
+                                        viewModel.deselectAll()
+                                    },
+                                    modifier =
+                                        Modifier.testTag(
+                                            "btn_deselect_all"
+                                        )
                                 ) {
+
                                     Text(
-                                        text = stringResource(R.string.btn_deselect_all),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.error
+                                        text =
+                                            stringResource(
+                                                R.string
+                                                    .btn_deselect_all
+                                            ),
+                                        style =
+                                            MaterialTheme.typography
+                                                .labelMedium,
+                                        color =
+                                            MaterialTheme.colorScheme
+                                                .error
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(
+                            modifier =
+                                Modifier.height(10.dp)
+                        )
                     }
                 }
 
-                // ============================================================
-// TVmaze EPISODES GROUPED BY SEASON
-// ============================================================
+                // ========================================================
+                // TVmaze EPISODES GROUPED BY SEASON
+                // ========================================================
 
-val episodesBySeason =
-    state.detectedEpisodes
-        .groupBy { it.seasonNumber }
-        .toSortedMap()
+                val episodesBySeason =
+                    state.detectedEpisodes
+                        .groupBy { it.seasonNumber }
+                        .toSortedMap()
 
-episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
+                episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
 
-    item(
-        key = "season_$seasonNumber"
-    ) {
-        var isSeasonExpanded by remember(seasonNumber) {
-            mutableStateOf(
-                seasonNumber == episodesBySeason.keys.first()
-            )
-        }
-
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor =
-                    MaterialTheme.colorScheme.primaryContainer
-                        .copy(alpha = 0.30f)
-            ),
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.primary
-                    .copy(alpha = 0.35f)
-            )
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            isSeasonExpanded =
-                                !isSeasonExpanded
-                        }
-                        .padding(16.dp),
-                    verticalAlignment =
-                        Alignment.CenterVertically,
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween
-                ) {
-
-                    Column(
-                        modifier = Modifier.weight(1f)
+                    item(
+                        key = "season_$seasonNumber"
                     ) {
-                        Text(
-                            text = "الموسم $seasonNumber",
-                            style =
-                                MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+
+                        var isSeasonExpanded by remember(
+                            seasonNumber
+                        ) {
+                            mutableStateOf(
+                                seasonNumber ==
+                                    episodesBySeason.keys.first()
+                            )
+                        }
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            shape =
+                                RoundedCornerShape(16.dp),
+                            colors =
+                                CardDefaults.cardColors(
+                                    containerColor =
+                                        MaterialTheme.colorScheme
+                                            .primaryContainer
+                                            .copy(alpha = 0.30f)
+                                ),
+                            border =
+                                BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme
+                                        .primary
+                                        .copy(alpha = 0.35f)
+                                )
+                        ) {
+
+                            Column(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                            ) {
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            isSeasonExpanded =
+                                                !isSeasonExpanded
+                                        }
+                                        .padding(16.dp),
+                                    verticalAlignment =
+                                        Alignment.CenterVertically,
+                                    horizontalArrangement =
+                                        Arrangement.SpaceBetween
+                                ) {
+
+                                    Column(
+                                        modifier =
+                                            Modifier.weight(1f)
+                                    ) {
+
+                                        Text(
+                                            text =
+                                                "الموسم $seasonNumber",
+                                            style =
+                                                MaterialTheme.typography
+                                                    .titleMedium,
+                                            fontWeight =
+                                                FontWeight.Bold
+                                        )
+
+                                        Text(
+                                            text =
+                                                "${seasonEpisodes.size} حلقات",
+                                            style =
+                                                MaterialTheme.typography
+                                                    .bodySmall,
+                                            color =
+                                                MaterialTheme.colorScheme
+                                                    .onSurfaceVariant
+                                        )
+                                    }
+
+                                    Text(
+                                        text =
+                                            if (isSeasonExpanded)
+                                                "▼"
+                                            else
+                                                "▶",
+                                        color =
+                                            MaterialTheme.colorScheme
+                                                .primary
+                                    )
+                                }
+
+                                if (isSeasonExpanded) {
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                start = 8.dp,
+                                                end = 8.dp,
+                                                bottom = 8.dp
+                                            )
+                                    ) {
+
+                                        seasonEpisodes
+                                            .sortedBy {
+                                                it.episodeNumber
+                                            }
+                                            .forEach { ep ->
+
+                                                val isChecked =
+                                                    state.selectedEpisodeIds
+                                                        .contains(
+                                                            ep.id
+                                                        )
+
+                                                EpisodeCard(
+                                                    episode = ep,
+                                                    isSelected =
+                                                        isChecked,
+                                                    onToggleSelect = {
+                                                        viewModel
+                                                            .toggleEpisodeSelection(
+                                                                ep.id
+                                                            )
+                                                    },
+                                                    modifier =
+                                                        Modifier.padding(
+                                                            vertical = 4.dp
+                                                        )
+                                                )
+                                            }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+            } else {
+
+                // --------------------------------------------------------
+                // No episodes
+                // --------------------------------------------------------
+
+                item {
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment =
+                            Alignment.Center
+                    ) {
 
                         Text(
-                            text = "${seasonEpisodes.size} حلقات",
+                            text =
+                                stringResource(
+                                    R.string.no_episodes_found
+                                ),
                             style =
-                                MaterialTheme.typography.bodySmall,
+                                MaterialTheme.typography.bodyMedium,
                             color =
                                 MaterialTheme.colorScheme
                                     .onSurfaceVariant
                         )
                     }
-
-                    Text(
-                        text =
-                            if (isSeasonExpanded) "▼"
-                            else "▶",
-                        color =
-                            MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                if (isSeasonExpanded) {
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = 8.dp,
-                                end = 8.dp,
-                                bottom = 8.dp
-                            )
-                    ) {
-
-                        seasonEpisodes
-                            .sortedBy { it.episodeNumber }
-                            .forEach { ep ->
-
-                                val isChecked =
-                                    state.selectedEpisodeIds
-                                        .contains(ep.id)
-
-                                EpisodeCard(
-    episode = ep,
-    isSelected = isChecked,
-    onToggleSelect = {
-        viewModel.toggleEpisodeSelection(ep.id)
-    },
-    modifier = Modifier.padding(vertical = 4.dp)
-)
-                            }
-                        }
-                    }
                 }
             }
         }
-    }
 
-         
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.no_episodes_found),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
+        // ================================================================
+        // BOTTOM DOWNLOAD BAR
+        // ================================================================
 
         AnimatedVisibility(
-            visible = state.selectedEpisodeIds.isNotEmpty(),
+            visible =
+                state.selectedEpisodeIds.isNotEmpty(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
+
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape =
+                    RoundedCornerShape(18.dp),
                 shadowElevation = 8.dp,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.fillMaxWidth()
+                color =
+                    MaterialTheme.colorScheme.primaryContainer,
+                modifier =
+                    Modifier.fillMaxWidth()
             ) {
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(
+                            horizontal = 16.dp,
+                            vertical = 12.dp
+                        ),
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
+                    verticalAlignment =
+                        Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+
+                    Column(
+                        modifier =
+                            Modifier.weight(1f)
+                    ) {
+
                         Text(
-                            text = stringResource(
-                                R.string.btn_download_selected,
-                                state.selectedEpisodeIds.size,
-                                formattedTotalSize
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            text =
+                                stringResource(
+                                    R.string.btn_download_selected,
+                                    state.selectedEpisodeIds.size,
+                                    formattedTotalSize
+                                ),
+                            style =
+                                MaterialTheme.typography.titleSmall,
+                            fontWeight =
+                                FontWeight.Bold,
+                            color =
+                                MaterialTheme.colorScheme
+                                    .onPrimaryContainer
                         )
+
                         Text(
-                            text = state.seriesTitle ?: stringResource(R.string.status_ready_to_queue),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            text =
+                                state.seriesTitle
+                                    ?: stringResource(
+                                        R.string
+                                            .status_ready_to_queue
+                                    ),
+                            style =
+                                MaterialTheme.typography.labelSmall,
+                            color =
+                                MaterialTheme.colorScheme
+                                    .onPrimaryContainer
+                                    .copy(alpha = 0.8f)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(
+                        modifier =
+                            Modifier.width(12.dp)
+                    )
 
                     Button(
                         onClick = {
+
                             viewModel.downloadSelectedEpisodes {
                                 onNavigateToDownloads()
                             }
                         },
-                        modifier = Modifier.testTag("btn_start_batch_download"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary
-                        )
+                        modifier =
+                            Modifier.testTag(
+                                "btn_start_batch_download"
+                            ),
+                        shape =
+                            RoundedCornerShape(12.dp),
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                containerColor =
+                                    MaterialTheme.colorScheme
+                                        .primary
+                            )
                     ) {
+
                         Icon(
-                            imageVector = Icons.Default.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            imageVector =
+                                Icons.Default.Download,
+                            contentDescription =
+                                null,
+                            modifier =
+                                Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Spacer(
+                            modifier =
+                                Modifier.width(6.dp)
+                        )
+
                         Text(
-                            text = stringResource(R.string.nav_downloads),
-                            fontWeight = FontWeight.Bold
+                            text =
+                                stringResource(
+                                    R.string.nav_downloads
+                                ),
+                            fontWeight =
+                                FontWeight.Bold
                         )
                     }
                 }
@@ -1196,12 +2005,29 @@ episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
     }
 }
 
-private fun formatTotalBytes(bytes: Long): String {
-    if (bytes <= 0) return "0 ميجابايت"
-    val mb = bytes / (1024.0 * 1024.0)
+private fun formatTotalBytes(
+    bytes: Long
+): String {
+
+    if (bytes <= 0) {
+        return "0 ميجابايت"
+    }
+
+    val mb =
+        bytes / (1024.0 * 1024.0)
+
     return if (mb >= 1024) {
-        String.format("%.2f جيجابايت", mb / 1024.0)
+
+        String.format(
+            "%.2f جيجابايت",
+            mb / 1024.0
+        )
+
     } else {
-        String.format("%d ميجابايت", mb.toInt())
+
+        String.format(
+            "%d ميجابايت",
+            mb.toInt()
+        )
     }
 }
