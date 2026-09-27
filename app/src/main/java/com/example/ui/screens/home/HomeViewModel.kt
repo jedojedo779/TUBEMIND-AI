@@ -398,8 +398,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 downloadUrl =
                                     "",
 
+                                // تم التعديل هنا:
                                 fileSizeFormatted =
-                                    "جاري فحص مصادر التنزيل...",
+                                    "لم يتم فحص المصادر بعد",
 
                                 fileSizeBytes =
                                     0L,
