@@ -1095,14 +1095,13 @@ episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
                                         .contains(ep.id)
 
                                 EpisodeCard(
-                                    episode = ep,
-                                    isSelected = isChecked,
-                                    onToggleSelect = {
-                                        viewModel
-                                            .toggleEpisodeSelection(
-                                                ep.id
-                                            )
-                                    },
+    episode = ep,
+    isSelected = isChecked,
+    onToggleSelect = {
+        viewModel.toggleEpisodeSelection(ep.id)
+    },
+    modifier = Modifier.padding(vertical = 4.dp)
+)
                                    
                     Box(
                         modifier = Modifier
