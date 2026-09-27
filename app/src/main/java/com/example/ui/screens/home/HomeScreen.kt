@@ -1102,6 +1102,15 @@ episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
     },
     modifier = Modifier.padding(vertical = 4.dp)
 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Box(
                                    
                     Box(
                         modifier = Modifier
