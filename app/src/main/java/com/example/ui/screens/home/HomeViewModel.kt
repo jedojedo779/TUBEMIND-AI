@@ -437,7 +437,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 ) {
                                     "لا توجد حلقات متاحة لهذا المسلسل."
                                 } else {
-                                    "تم تحميل ${episodes.size} حلقة. جاري تجهيز مصادر التنزيل..."
+                                    "تم تحميل ${episodes.size} حلقة. اختر فحص المصادر لأي حلقة تريدها."
                                 },
 
                             directVideoInfo =
@@ -449,10 +449,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             tvMazeError =
                                 null
                         )
-
-                    // يبدأ فحص المصادر بعد ظهور الحلقات مباشرة.
-                    // هذا العمل لا يمنع ظهور المواسم والحلقات.
-                    resolveEpisodeSourcesInBackground(episodes)
 
                 } else if (
                     response.code() == 429
@@ -509,61 +505,45 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ============================================================
-    // BACKGROUND SOURCE RESOLUTION
+    // ON-DEMAND SOURCE RESOLUTION
     // ============================================================
 
-    private fun resolveEpisodeSourcesInBackground(
-        episodes: List<Episode>
-    ) {
-        if (episodes.isEmpty()) {
+    fun resolveEpisodeSources(episodeId: String) {
+        val episode =
+            _uiState.value.detectedEpisodes
+                .firstOrNull { it.id == episodeId }
+                ?: return
+
+        if (_uiState.value.episodeSources[episodeId].orEmpty().isNotEmpty()) {
             return
         }
 
+        _uiState.value =
+            _uiState.value.copy(
+                detectedEpisodes =
+                    _uiState.value.detectedEpisodes.map { current ->
+                        if (current.id == episodeId) {
+                            current.copy(
+                                fileSizeFormatted =
+                                    "جاري فحص مصادر التنزيل..."
+                            )
+                        } else {
+                            current
+                        }
+                    },
+                statusMessage =
+                    "جاري فحص مصادر التنزيل للحلقة ${episode.episodeNumber}..."
+            )
+
         viewModelScope.launch(Dispatchers.IO) {
-
             try {
-                val resolved =
-                    coroutineScope {
-                        episodes
-                            .chunked(2)
-                            .flatMap { batch ->
-                                batch
-                                    .map { episode ->
-                                        async {
-                                            episode.id to
-                                                    sourceResolver.findSources(
-                                                        episode
-                                                    )
-                                        }
-                                    }
-                                    .awaitAll()
-                            }
-                    }
-
-                val sourceMap =
-                    resolved
-                        .filter { it.second.isNotEmpty() }
-                        .toMap()
-
-                if (sourceMap.isEmpty()) {
-                    _uiState.value =
-                        _uiState.value.copy(
-                            statusMessage =
-                                "تم تحميل الحلقات. لا توجد مصادر تنزيل قانونية تم العثور عليها حاليًا."
-                        )
-                    return@launch
-                }
+                val sources =
+                    sourceResolver.findSources(episode)
 
                 val updatedEpisodes =
-                    _uiState.value.detectedEpisodes.map { episode ->
-
-                        val sources =
-                            sourceMap[episode.id]
-
-                        if (
-                            sources.isNullOrEmpty()
-                        ) {
-                            episode
+                    _uiState.value.detectedEpisodes.map { current ->
+                        if (current.id != episodeId) {
+                            current
                         } else {
                             val firstDownload =
                                 sources.firstOrNull {
@@ -571,47 +551,60 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                             it.url.isNotBlank()
                                 }
 
-                            episode.copy(
+                            current.copy(
                                 downloadUrl =
                                     firstDownload?.url
-                                        ?: episode.downloadUrl,
-
-                                sources =
-                                    sources,
-
+                                        ?: current.downloadUrl,
+                                sources = sources,
                                 fileSizeFormatted =
-                                    if (
-                                        firstDownload != null
-                                    ) {
-                                        episode.fileSizeFormatted
+                                    if (sources.isNotEmpty()) {
+                                        if (firstDownload != null) {
+                                            current.fileSizeFormatted
+                                        } else {
+                                            "مصادر متاحة"
+                                        }
                                     } else {
-                                        "مصادر متاحة"
+                                        "لا توجد مصادر حاليًا"
                                     },
-
                                 formatQuality =
-                                    "مصدر قانوني متاح"
+                                    if (sources.isNotEmpty()) {
+                                        "مصدر قانوني متاح"
+                                    } else {
+                                        current.formatQuality
+                                    }
                             )
                         }
                     }
 
                 _uiState.value =
                     _uiState.value.copy(
-                        detectedEpisodes =
-                            updatedEpisodes,
-
+                        detectedEpisodes = updatedEpisodes,
                         episodeSources =
-                            sourceMap,
-
+                            _uiState.value.episodeSources +
+                                    (episodeId to sources),
                         statusMessage =
-                            "تم فحص مصادر التنزيل المتاحة."
+                            if (sources.isNotEmpty()) {
+                                "تم العثور على ${sources.size} مصدر لهذه الحلقة."
+                            } else {
+                                "لم يتم العثور على مصدر تنزيل قانوني لهذه الحلقة حاليًا."
+                            }
                     )
-
             } catch (_: Exception) {
-
                 _uiState.value =
                     _uiState.value.copy(
+                        detectedEpisodes =
+                            _uiState.value.detectedEpisodes.map { current ->
+                                if (current.id == episodeId) {
+                                    current.copy(
+                                        fileSizeFormatted =
+                                            "تعذر فحص المصادر"
+                                    )
+                                } else {
+                                    current
+                                }
+                            },
                         statusMessage =
-                            "تم تحميل الحلقات، وتعذر إكمال فحص المصادر."
+                            "تعذر فحص مصادر هذه الحلقة. حاول مرة أخرى."
                     )
             }
         }
