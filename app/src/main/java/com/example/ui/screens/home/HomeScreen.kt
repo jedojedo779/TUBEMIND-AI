@@ -1110,8 +1110,7 @@ episodesBySeason.forEach { (seasonNumber, seasonEpisodes) ->
         }
     }
 
-    Box(
-                                   
+         
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
