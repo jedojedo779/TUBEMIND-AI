@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.EpisodeDownloaderApp
 import com.example.data.model.Episode
 import com.example.data.network.EpisodeExtractor
-import com.example.data.network.InternetArchiveVideoSourceProvider
 import com.example.data.network.SampleSource
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
@@ -87,17 +86,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val extractor = app.episodeExtractor
     private val downloadManager = app.downloadManager
 
-    private val videoSourceProvider = InternetArchiveVideoSourceProvider()
-
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    val sampleSources: List<SampleSource> = extractor.sampleSources
+    val sampleSources: List<SampleSource> =
+        extractor.sampleSources
 
-    private val probeClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(5, TimeUnit.SECONDS)
-        .build()
+    private val probeClient =
+        OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+
+    // ============================================================
+    // TVMAZE API
+    // ============================================================
 
     private interface TvMazeApi {
 
@@ -112,110 +115,149 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         ): Call<List<TvMazeEpisode>>
     }
 
-    private val moshi = Moshi.Builder()
-        .add(KotlinJsonAdapterFactory())
-        .build()
+    private val moshi =
+        Moshi.Builder()
+            .add(KotlinJsonAdapterFactory())
+            .build()
 
-    private val tvMazeApi: TvMazeApi = Retrofit.Builder()
-        .baseUrl("https://api.tvmaze.com/")
-        .client(
-            OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
-                .build()
-        )
-        .addConverterFactory(MoshiConverterFactory.create(moshi))
-        .build()
-        .create(TvMazeApi::class.java)
+    private val tvMazeApi: TvMazeApi =
+        Retrofit.Builder()
+            .baseUrl("https://api.tvmaze.com/")
+            .client(
+                OkHttpClient.Builder()
+                    .connectTimeout(
+                        8,
+                        TimeUnit.SECONDS
+                    )
+                    .readTimeout(
+                        12,
+                        TimeUnit.SECONDS
+                    )
+                    .build()
+            )
+            .addConverterFactory(
+                MoshiConverterFactory.create(moshi)
+            )
+            .build()
+            .create(TvMazeApi::class.java)
 
     // ============================================================
-    // TVmaze SEARCH
+    // TVMAZE SEARCH
     // ============================================================
 
-    fun onTvMazeQueryChanged(newQuery: String) {
-        _uiState.value = _uiState.value.copy(
-            tvMazeQuery = newQuery,
-            tvMazeError = null
-        )
+    fun onTvMazeQueryChanged(
+        newQuery: String
+    ) {
+
+        _uiState.value =
+            _uiState.value.copy(
+                tvMazeQuery = newQuery,
+                tvMazeError = null
+            )
     }
 
     fun searchTvMaze() {
 
-        val query = _uiState.value.tvMazeQuery.trim()
+        val query =
+            _uiState.value
+                .tvMazeQuery
+                .trim()
 
         if (query.isEmpty()) {
-            _uiState.value = _uiState.value.copy(
-                isTvMazeSearching = false,
-                tvMazeError = "اكتب اسم المسلسل أولًا",
-                tvMazeResults = emptyList()
-            )
+
+            _uiState.value =
+                _uiState.value.copy(
+                    isTvMazeSearching = false,
+                    tvMazeError =
+                        "اكتب اسم المسلسل أولًا",
+                    tvMazeResults =
+                        emptyList()
+                )
+
             return
         }
 
-        _uiState.value = _uiState.value.copy(
-            isTvMazeSearching = true,
-            tvMazeError = null,
-            tvMazeResults = emptyList(),
-            selectedTvMazeShowId = null,
-            isTvMazeMetadata = false
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                isTvMazeSearching = true,
+                tvMazeError = null,
+                tvMazeResults = emptyList(),
+                selectedTvMazeShowId = null,
+                isTvMazeMetadata = false,
+                detectedEpisodes = emptyList(),
+                selectedEpisodeIds = emptySet(),
+                statusMessage = null
+            )
 
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(
+            Dispatchers.IO
+        ) {
 
             try {
 
-                val response = tvMazeApi
-                    .searchShows(query)
-                    .execute()
+                val response =
+                    tvMazeApi
+                        .searchShows(query)
+                        .execute()
 
                 if (response.isSuccessful) {
 
-                    val results = response.body().orEmpty()
+                    val results =
+                        response.body()
+                            .orEmpty()
 
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        tvMazeResults = results,
-                        tvMazeError =
-                            if (results.isEmpty()) {
-                                "لم توجد نتائج لهذا الاسم."
-                            } else {
-                                null
-                            },
-                        isTvMazeMetadata = false
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isTvMazeSearching = false,
+                            tvMazeResults = results,
+                            tvMazeError =
+                                if (
+                                    results.isEmpty()
+                                ) {
+                                    "لم توجد نتائج لهذا الاسم."
+                                } else {
+                                    null
+                                }
+                        )
 
-                } else if (response.code() == 429) {
+                } else if (
+                    response.code() == 429
+                ) {
 
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        tvMazeError =
-                            "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isTvMazeSearching = false,
+                            tvMazeError =
+                                "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل."
+                        )
 
                 } else {
 
-                    _uiState.value = _uiState.value.copy(
-                        isTvMazeSearching = false,
-                        tvMazeError =
-                            "حدث خطأ في البحث (${response.code()})."
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isTvMazeSearching = false,
+                            tvMazeError =
+                                "حدث خطأ في البحث (${response.code()})."
+                        )
                 }
 
             } catch (_: IOException) {
 
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError =
-                        "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError =
+                            "لا يوجد اتصال بالإنترنت. حاول مرة أخرى."
+                    )
 
             } catch (_: Exception) {
 
-                _uiState.value = _uiState.value.copy(
-                    isTvMazeSearching = false,
-                    tvMazeError =
-                        "تعذر تنفيذ البحث. حاول مرة أخرى."
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isTvMazeSearching = false,
+                        tvMazeError =
+                            "تعذر تنفيذ البحث. حاول مرة أخرى."
+                    )
             }
         }
     }
@@ -225,38 +267,65 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // ============================================================
-    // LOAD TVmaze EPISODES
+    // LOAD TVMAZE EPISODES
     // ============================================================
 
-    fun loadTvMazeEpisodes(showResult: TvMazeSearchResult) {
+    fun loadTvMazeEpisodes(
+        showResult: TvMazeSearchResult
+    ) {
 
-        val show = showResult.show
+        val show =
+            showResult.show
 
         if (show.id <= 0) {
 
-            _uiState.value = _uiState.value.copy(
-                tvMazeError = "هذا المسلسل غير متاح حاليًا."
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    tvMazeError =
+                        "هذا المسلسل غير متاح حاليًا."
+                )
 
             return
         }
 
-        _uiState.value = _uiState.value.copy(
-            isTvMazeSearching = true,
-            tvMazeError = null,
-            selectedTvMazeShowId = show.id,
-            isTvMazeMetadata = false,
-            statusMessage =
-                "جاري تحميل حلقات المسلسل والبحث عن مصادر قانونية..."
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                isTvMazeSearching = true,
+                tvMazeError = null,
+                selectedTvMazeShowId =
+                    show.id,
+                isTvMazeMetadata = true,
+                detectedEpisodes =
+                    emptyList(),
+                selectedEpisodeIds =
+                    emptySet(),
+                seriesTitle =
+                    show.name ?: "مسلسل",
+                statusMessage =
+                    "جاري تحميل المواسم والحلقات..."
+            )
 
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(
+            Dispatchers.IO
+        ) {
 
             try {
 
-                val response = tvMazeApi
-                    .getEpisodes(show.id)
-                    .execute()
+                /*
+                 * هنا يتم طلب بيانات TVmaze فقط.
+                 *
+                 * مهم جدًا:
+                 * لا يوجد أي بحث في Internet Archive
+                 * أو أي مصدر فيديو داخل هذه المرحلة.
+                 *
+                 * لذلك ستظهر الحلقات بمجرد وصول
+                 * استجابة TVmaze.
+                 */
+
+                val response =
+                    tvMazeApi
+                        .getEpisodes(show.id)
+                        .execute()
 
                 if (response.isSuccessful) {
 
@@ -265,186 +334,136 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             .orEmpty()
                             .sortedWith(
                                 compareBy<TvMazeEpisode> {
-                                    it.season ?: Int.MAX_VALUE
+                                    it.season
+                                        ?: Int.MAX_VALUE
                                 }.thenBy {
-                                    it.number ?: Int.MAX_VALUE
+                                    it.number
+                                        ?: Int.MAX_VALUE
                                 }
                             )
 
                     /*
-                     * مهم:
+                     * تحويل بيانات TVmaze إلى Episode
                      *
-                     * لا نستخدم mapNotNull هنا.
+                     * كل الحلقات تظهر للمستخدم.
                      *
-                     * كل حلقات TVmaze يجب أن تظهر للمستخدم،
-                     * حتى لو لم نجد لها ملف فيديو قانوني.
+                     * downloadUrl يظل فارغًا مؤقتًا،
+                     * لأن البحث عن مصدر الفيديو أصبح
+                     * مرحلة منفصلة.
                      */
 
-                    val episodes = tvMazeEpisodes.map { episode ->
+                    val episodes =
+                        tvMazeEpisodes.map { episode ->
 
-                        val seasonNumber =
-                            episode.season ?: 1
+                            val seasonNumber =
+                                episode.season ?: 1
 
-                        val episodeNumber =
-                            episode.number ?: 0
+                            val episodeNumber =
+                                episode.number ?: 0
 
-                        val title =
-                            episode.name
-                                ?.takeIf { it.isNotBlank() }
-                                ?: "حلقة $episodeNumber"
+                            val title =
+                                episode.name
+                                    ?.takeIf {
+                                        it.isNotBlank()
+                                    }
+                                    ?: "حلقة $episodeNumber"
 
-                        var downloadableEpisode: Episode? = null
-
-                        /*
-                         * نحاول إيجاد مصدر فيديو قانوني.
-                         */
-                        try {
-
-                            downloadableEpisode =
-                                videoSourceProvider.findEpisodeSource(
-                                    seriesName =
-                                        show.name ?: "مسلسل",
-                                    seasonNumber =
-                                        seasonNumber,
-                                    episodeNumber =
-                                        episodeNumber,
-                                    episodeTitle =
-                                        title
-                                )
-
-                        } catch (_: Exception) {
-
-                            downloadableEpisode = null
-                        }
-
-                        /*
-                         * إذا وجدنا فيديو قانونيًا:
-                         * نستخدم Episode الحقيقي.
-                         */
-                        if (downloadableEpisode != null) {
-
-                            downloadableEpisode.copy(
-                                title = title,
-                                seriesName =
-                                    show.name ?: "مسلسل",
-                                seasonNumber =
-                                    seasonNumber,
-                                episodeNumber =
-                                    episodeNumber,
-                                isSelected = true
-                            )
-
-                        } else {
-
-                            /*
-                             * لا يوجد فيديو قانوني.
-                             *
-                             * لكن الحلقة تظل ظاهرة في القائمة
-                             * كمعلومة قادمة من TVmaze.
-                             */
                             Episode(
                                 id =
                                     "tvmaze_${show.id}_${seasonNumber}_${episodeNumber}",
+
                                 episodeNumber =
                                     episodeNumber,
+
                                 title =
                                     title,
+
                                 seriesName =
-                                    show.name ?: "مسلسل",
+                                    show.name
+                                        ?: "مسلسل",
+
                                 seasonNumber =
                                     seasonNumber,
+
                                 downloadUrl =
                                     "",
+
                                 fileSizeFormatted =
-                                    "غير متاح للتنزيل",
+                                    "جاري فحص مصادر التنزيل...",
+
                                 fileSizeBytes =
                                     0L,
+
                                 duration =
                                     "غير محدد",
+
                                 formatQuality =
                                     "بيانات TVmaze",
+
                                 isSelected =
                                     false
                             )
-                        }
-                    }
-
-                    /*
-                     * فقط الحلقات التي لديها رابط فعلي
-                     * تكون محددة للتنزيل.
-                     */
-                    val downloadableIds =
-                        episodes
-                            .filter {
-                                it.downloadUrl.isNotBlank()
-                            }
-                            .map {
-                                it.id
-                            }
-                            .toSet()
-
-                    val downloadableCount =
-                        episodes.count {
-                            it.downloadUrl.isNotBlank()
                         }
 
                     _uiState.value =
                         _uiState.value.copy(
 
-                            isTvMazeSearching = false,
+                            isTvMazeSearching =
+                                false,
 
                             detectedEpisodes =
                                 episodes,
 
                             selectedEpisodeIds =
-                                downloadableIds,
+                                emptySet(),
 
                             seriesTitle =
-                                show.name ?: "مسلسل",
+                                show.name
+                                    ?: "مسلسل",
 
                             statusMessage =
-                                when {
-
-                                    episodes.isEmpty() ->
-                                        "لا توجد حلقات متاحة لهذا المسلسل."
-
-                                    downloadableCount > 0 ->
-                                        "تم العثور على ${episodes.size} حلقة، منها $downloadableCount قابلة للتنزيل قانونيًا."
-
-                                    else ->
-                                        "تم العثور على ${episodes.size} حلقة، لكن لا توجد حاليًا مصادر تنزيل قانونية متاحة."
+                                if (
+                                    episodes.isEmpty()
+                                ) {
+                                    "لا توجد حلقات متاحة لهذا المسلسل."
+                                } else {
+                                    "تم تحميل ${episodes.size} حلقة. جاري تجهيز مصادر التنزيل..."
                                 },
 
-                            directVideoInfo = null,
+                            directVideoInfo =
+                                null,
 
-                            /*
-                             * إذا لم توجد أي حلقة لها رابط،
-                             * فالقائمة الحالية معلومات TVmaze فقط.
-                             */
                             isTvMazeMetadata =
-                                downloadableCount == 0,
+                                true,
 
-                            tvMazeError = null
+                            tvMazeError =
+                                null
                         )
 
-                } else if (response.code() == 429) {
+                } else if (
+                    response.code() == 429
+                ) {
 
                     _uiState.value =
                         _uiState.value.copy(
-                            isTvMazeSearching = false,
+                            isTvMazeSearching =
+                                false,
                             tvMazeError =
                                 "تم تجاوز حد الطلبات من TVmaze. حاول مرة أخرى بعد قليل.",
-                            statusMessage = null
+                            statusMessage =
+                                null
                         )
 
                 } else {
 
                     _uiState.value =
                         _uiState.value.copy(
-                            isTvMazeSearching = false,
+                            isTvMazeSearching =
+                                false,
                             tvMazeError =
                                 "تعذر تحميل الحلقات (${response.code()}).",
-                            statusMessage = null
+                            statusMessage =
+                                null
                         )
                 }
 
@@ -452,20 +471,24 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                 _uiState.value =
                     _uiState.value.copy(
-                        isTvMazeSearching = false,
+                        isTvMazeSearching =
+                            false,
                         tvMazeError =
                             "لا يوجد اتصال بالإنترنت. حاول مرة أخرى.",
-                        statusMessage = null
+                        statusMessage =
+                            null
                     )
 
             } catch (_: Exception) {
 
                 _uiState.value =
                     _uiState.value.copy(
-                        isTvMazeSearching = false,
+                        isTvMazeSearching =
+                            false,
                         tvMazeError =
                             "تعذر تحميل الحلقات. حاول مرة أخرى.",
-                        statusMessage = null
+                        statusMessage =
+                            null
                     )
             }
         }
@@ -475,25 +498,39 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // URL INPUT
     // ============================================================
 
-    fun onUrlChanged(newUrl: String) {
+    fun onUrlChanged(
+        newUrl: String
+    ) {
 
-        val trimmed = newUrl.trim()
+        val trimmed =
+            newUrl.trim()
 
         val directInfo =
-            if (EpisodeExtractor.isDirectVideoUrl(trimmed)) {
-                buildDirectVideoInfo(trimmed)
+            if (
+                EpisodeExtractor
+                    .isDirectVideoUrl(trimmed)
+            ) {
+                buildDirectVideoInfo(
+                    trimmed
+                )
             } else {
                 null
             }
 
-        _uiState.value = _uiState.value.copy(
-            urlInput = newUrl,
-            statusMessage = null,
-            directVideoInfo = directInfo
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                urlInput =
+                    newUrl,
+                statusMessage =
+                    null,
+                directVideoInfo =
+                    directInfo
+            )
 
         if (directInfo != null) {
-            queryActualContentLength(trimmed)
+            queryActualContentLength(
+                trimmed
+            )
         }
     }
 
@@ -507,25 +544,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
     }
 
-    fun selectSampleSource(source: SampleSource) {
+    fun selectSampleSource(
+        source: SampleSource
+    ) {
 
         val directInfo =
-            if (EpisodeExtractor.isDirectVideoUrl(source.url)) {
-                buildDirectVideoInfo(source.url)
+            if (
+                EpisodeExtractor
+                    .isDirectVideoUrl(
+                        source.url
+                    )
+            ) {
+                buildDirectVideoInfo(
+                    source.url
+                )
             } else {
                 null
             }
 
         _uiState.value =
             _uiState.value.copy(
-                urlInput = source.url,
-                seriesTitle = source.seriesName,
-                statusMessage = null,
-                directVideoInfo = directInfo
+                urlInput =
+                    source.url,
+                seriesTitle =
+                    source.seriesName,
+                statusMessage =
+                    null,
+                directVideoInfo =
+                    directInfo
             )
 
         if (directInfo != null) {
-            queryActualContentLength(source.url)
+            queryActualContentLength(
+                source.url
+            )
         }
     }
 
@@ -533,16 +585,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // DIRECT VIDEO SIZE
     // ============================================================
 
-    private fun queryActualContentLength(url: String) {
+    private fun queryActualContentLength(
+        url: String
+    ) {
 
         if (
-            !url.startsWith("http://", ignoreCase = true) &&
-            !url.startsWith("https://", ignoreCase = true)
+            !url.startsWith(
+                "http://",
+                ignoreCase = true
+            ) &&
+            !url.startsWith(
+                "https://",
+                ignoreCase = true
+            )
         ) {
             return
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(
+            Dispatchers.IO
+        ) {
 
             try {
 
@@ -559,7 +621,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                         val len =
                             response
-                                .header("Content-Length")
+                                .header(
+                                    "Content-Length"
+                                )
                                 ?.toLongOrNull()
                                 ?: -1L
 
@@ -570,7 +634,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                         (1024 * 1024)
 
                             val formatted =
-                                if (mb >= 1024) {
+                                if (
+                                    mb >= 1024
+                                ) {
 
                                     String.format(
                                         Locale.US,
@@ -591,26 +657,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 _uiState.value
 
                             if (
-                                current.directVideoInfo?.url ==
-                                url
+                                current
+                                    .directVideoInfo
+                                    ?.url == url
                             ) {
 
                                 val updatedInfo =
-                                    current.directVideoInfo.copy(
-                                        fileSizeFormatted =
-                                            formatted,
-                                        fileSizeBytes =
-                                            len,
-                                        episode =
-                                            current.directVideoInfo
-                                                .episode
-                                                .copy(
-                                                    fileSizeFormatted =
-                                                        formatted,
-                                                    fileSizeBytes =
-                                                        len
-                                                )
-                                    )
+                                    current
+                                        .directVideoInfo!!
+                                        .copy(
+                                            fileSizeFormatted =
+                                                formatted,
+                                            fileSizeBytes =
+                                                len,
+                                            episode =
+                                                current
+                                                    .directVideoInfo!!
+                                                    .episode
+                                                    .copy(
+                                                        fileSizeFormatted =
+                                                            formatted,
+                                                        fileSizeBytes =
+                                                            len
+                                                    )
+                                        )
 
                                 _uiState.value =
                                     current.copy(
@@ -621,6 +691,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                             current
                                                 .detectedEpisodes
                                                 .map { ep ->
+
                                                     if (
                                                         ep.downloadUrl ==
                                                         url
@@ -650,14 +721,22 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // DIRECT VIDEO INFO
     // ============================================================
 
-    fun buildDirectVideoInfo(url: String): DirectVideoInfo {
+    fun buildDirectVideoInfo(
+        url: String
+    ): DirectVideoInfo {
 
         val fileName =
-            EpisodeExtractor.extractFileNameFromUrl(url)
+            EpisodeExtractor
+                .extractFileNameFromUrl(
+                    url
+                )
 
         val ext =
             fileName
-                .substringAfterLast('.', "MP4")
+                .substringAfterLast(
+                    '.',
+                    "MP4"
+                )
                 .uppercase()
 
         val sizeFormatted =
@@ -698,35 +777,51 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     "Bunny",
                     true
                 ) ->
-                    158L * 1024 * 1024L
+                    158L *
+                            1024 *
+                            1024L
 
                 fileName.contains(
                     "Elephant",
                     true
                 ) ->
-                    142L * 1024 * 1024L
+                    142L *
+                            1024 *
+                            1024L
 
                 fileName.contains(
                     "Sintel",
                     true
                 ) ->
-                    125L * 1024 * 1024L
+                    125L *
+                            1024 *
+                            1024L
 
                 fileName.contains(
                     "Blazes",
                     true
                 ) ->
-                    92L * 1024 * 1024L
+                    92L *
+                            1024 *
+                            1024L
 
                 else ->
-                    145L * 1024 * 1024L
+                    145L *
+                            1024 *
+                            1024L
             }
 
         val cleanTitle =
             fileName
                 .substringBeforeLast('.')
-                .replace('_', ' ')
-                .replace('-', ' ')
+                .replace(
+                    '_',
+                    ' '
+                )
+                .replace(
+                    '-',
+                    ' '
+                )
                 .trim()
                 .ifEmpty {
                     "فيديو مباشر"
@@ -737,24 +832,38 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 id =
                     "direct_${url.hashCode().absoluteValue}",
                 episodeNumber = 1,
-                title = cleanTitle,
-                seriesName = "فيديو مباشر",
+                title =
+                    cleanTitle,
+                seriesName =
+                    "فيديو مباشر",
                 seasonNumber = 1,
-                downloadUrl = url,
-                fileSizeFormatted = sizeFormatted,
-                fileSizeBytes = sizeBytes,
-                duration = "فيديو مباشر",
-                formatQuality = "$ext عالي الدقة",
-                isSelected = true
+                downloadUrl =
+                    url,
+                fileSizeFormatted =
+                    sizeFormatted,
+                fileSizeBytes =
+                    sizeBytes,
+                duration =
+                    "فيديو مباشر",
+                formatQuality =
+                    "$ext عالي الدقة",
+                isSelected =
+                    true
             )
 
         return DirectVideoInfo(
-            fileName = fileName,
-            fileSizeFormatted = sizeFormatted,
-            fileSizeBytes = sizeBytes,
-            extension = ext,
-            url = url,
-            episode = episode
+            fileName =
+                fileName,
+            fileSizeFormatted =
+                sizeFormatted,
+            fileSizeBytes =
+                sizeBytes,
+            extension =
+                ext,
+            url =
+                url,
+            episode =
+                episode
         )
     }
 
@@ -810,24 +919,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             Episode(
                 id =
                     "mock_ep_$index",
+
                 episodeNumber =
                     index,
+
                 title =
                     "$seriesName - الحلقة $index",
+
                 seriesName =
                     seriesName,
+
                 seasonNumber =
                     1,
+
                 downloadUrl =
                     sampleVideoUrls[index - 1],
+
                 fileSizeFormatted =
                     "$sizeMb ميجابايت",
+
                 fileSizeBytes =
-                    sizeMb * 1024 * 1024L,
+                    sizeMb *
+                            1024 *
+                            1024L,
+
                 duration =
                     durations[index - 1],
+
                 formatQuality =
                     "1080p عالي الدقة",
+
                 isSelected =
                     true
             )
@@ -843,7 +964,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     ) {
 
         val input =
-            _uiState.value.urlInput.trim()
+            _uiState.value
+                .urlInput
+                .trim()
 
         if (input.isEmpty()) {
 
@@ -864,35 +987,43 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         _uiState.value =
             _uiState.value.copy(
-                isAnalyzing = true,
-                statusMessage = null
+                isAnalyzing =
+                    true,
+                statusMessage =
+                    null
             )
 
         viewModelScope.launch {
 
             try {
 
-                // ====================================================
-                // CHECK 1: DIRECT VIDEO URL
-                // ====================================================
-
                 if (
-                    EpisodeExtractor.isDirectVideoUrl(input)
+                    EpisodeExtractor
+                        .isDirectVideoUrl(
+                            input
+                        )
                 ) {
 
                     val directInfo =
-                        buildDirectVideoInfo(input)
+                        buildDirectVideoInfo(
+                            input
+                        )
 
                     val episode =
                         directInfo.episode
 
                     _uiState.value =
                         _uiState.value.copy(
-                            isAnalyzing = false,
+                            isAnalyzing =
+                                false,
                             detectedEpisodes =
-                                listOf(episode),
+                                listOf(
+                                    episode
+                                ),
                             selectedEpisodeIds =
-                                setOf(episode.id),
+                                setOf(
+                                    episode.id
+                                ),
                             seriesTitle =
                                 "فيديو مباشر",
                             statusMessage =
@@ -907,10 +1038,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
                     return@launch
                 }
-
-                // ====================================================
-                // CHECK 2: NON-DIRECT URL
-                // ====================================================
 
                 val seriesName =
                     when {
@@ -1015,16 +1142,18 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 .selectedEpisodeIds
                 .toMutableSet()
 
-        if (current.contains(episodeId)) {
+        if (
+            current.contains(
+                episodeId
+            )
+        ) {
 
-            current.remove(episodeId)
+            current.remove(
+                episodeId
+            )
 
         } else {
 
-            /*
-             * لا نحدد حلقة TVmaze لا تحتوي
-             * على رابط تنزيل.
-             */
             val episode =
                 _uiState.value
                     .detectedEpisodes
@@ -1036,7 +1165,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 episode != null &&
                 episode.downloadUrl.isNotBlank()
             ) {
-                current.add(episodeId)
+
+                current.add(
+                    episodeId
+                )
             }
         }
 
@@ -1087,10 +1219,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val state =
             _uiState.value
 
-        /*
-         * TVmaze وحده لا يوفر ملفات فيديو.
-         */
-        if (state.isTvMazeMetadata) {
+        if (
+            state.isTvMazeMetadata
+        ) {
             return
         }
 
@@ -1099,9 +1230,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         if (info != null) {
 
-            downloadManager.enqueueEpisodes(
-                listOf(info.episode)
-            )
+            downloadManager
+                .enqueueEpisodes(
+                    listOf(
+                        info.episode
+                    )
+                )
 
             onComplete()
 
@@ -1122,26 +1256,33 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         val toDownload =
             if (
-                state.selectedEpisodeIds.isNotEmpty()
+                state.selectedEpisodeIds
+                    .isNotEmpty()
             ) {
 
-                state.detectedEpisodes.filter {
+                state.detectedEpisodes
+                    .filter {
 
-                    state.selectedEpisodeIds.contains(
-                        it.id
-                    ) &&
-                            it.downloadUrl.isNotBlank()
-                }
+                        state.selectedEpisodeIds
+                            .contains(
+                                it.id
+                            ) &&
+                                it.downloadUrl
+                                    .isNotBlank()
+                    }
 
             } else {
 
-                state.detectedEpisodes.filter {
-
-                    it.downloadUrl.isNotBlank()
-                }
+                state.detectedEpisodes
+                    .filter {
+                        it.downloadUrl
+                            .isNotBlank()
+                    }
             }
 
-        if (toDownload.isEmpty()) {
+        if (
+            toDownload.isEmpty()
+        ) {
 
             _uiState.value =
                 state.copy(
@@ -1152,9 +1293,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        downloadManager.enqueueEpisodes(
-            toDownload
-        )
+        downloadManager
+            .enqueueEpisodes(
+                toDownload
+            )
 
         onComplete()
     }
