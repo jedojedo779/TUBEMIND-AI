@@ -2,6 +2,8 @@ package com.example.ui.screens.home
 
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -72,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.EpisodeSource
+import com.example.data.model.SourceType
 import com.example.ui.components.EpisodeCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1837,6 +1841,53 @@ fun HomeScreen(
                                                             vertical = 4.dp
                                                         )
                                                 )
+
+                                                val episodeSources =
+                                                    state.episodeSources[ep.id]
+                                                        .orEmpty()
+
+                                                if (episodeSources.isNotEmpty()) {
+                                                    EpisodeSourcesSection(
+                                                        sources = episodeSources
+                                                    )
+                                                } else {
+                                                    val hasSourceScanMessage =
+                                                        ep.fileSizeFormatted ==
+                                                            "جاري فحص مصادر التنزيل..."
+
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(
+                                                                start = 8.dp,
+                                                                end = 8.dp,
+                                                                bottom = 6.dp
+                                                            ),
+                                                        shape =
+                                                            RoundedCornerShape(10.dp),
+                                                        color =
+                                                            MaterialTheme.colorScheme
+                                                                .surfaceVariant
+                                                                .copy(alpha = 0.45f)
+                                                    ) {
+                                                        Text(
+                                                            text =
+                                                                if (hasSourceScanMessage) {
+                                                                    "🔎 جاري فحص مصادر التنزيل القانونية..."
+                                                                } else {
+                                                                    "ℹ️ لم يتم العثور على مصدر تنزيل قانوني لهذه الحلقة حاليًا."
+                                                                },
+                                                            style =
+                                                                MaterialTheme.typography
+                                                                    .labelSmall,
+                                                            color =
+                                                                MaterialTheme.colorScheme
+                                                                    .onSurfaceVariant,
+                                                            modifier =
+                                                                Modifier.padding(10.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                     }
                                 }
@@ -2002,6 +2053,170 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+
+
+@Composable
+private fun EpisodeSourcesSection(
+    sources: List<EpisodeSource>
+) {
+    val context = LocalContext.current
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 8.dp,
+                end = 8.dp,
+                bottom = 8.dp
+            ),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor =
+                MaterialTheme.colorScheme.surfaceVariant
+                    .copy(alpha = 0.35f)
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+                .copy(alpha = 0.5f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            Text(
+                text = "📥 المصادر المتاحة (${sources.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(
+                modifier = Modifier.height(8.dp)
+            )
+
+            sources.forEach { source ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = source.name.toReadableSourceName(),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Text(
+                            text = source.description.ifBlank {
+                                source.type.toArabicLabel()
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val intent =
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(source.url)
+                                )
+                            context.startActivity(intent)
+                        },
+                        enabled = source.url.isNotBlank(),
+                        contentPadding =
+                            PaddingValues(
+                                horizontal = 12.dp,
+                                vertical = 0.dp
+                            ),
+                        modifier = Modifier.height(40.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector =
+                                if (source.isDirectDownload) {
+                                    Icons.Default.Download
+                                } else {
+                                    Icons.Default.PlayCircle
+                                },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+
+                        Spacer(
+                            modifier = Modifier.width(5.dp)
+                        )
+
+                        Text(
+                            text =
+                                if (source.isDirectDownload) {
+                                    "فتح التنزيل"
+                                } else {
+                                    "فتح المصدر"
+                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun String.toReadableSourceName(): String {
+    return when {
+        contains("InternetArchive", ignoreCase = true) ->
+            "Internet Archive"
+
+        contains("Archive", ignoreCase = true) ->
+            "Internet Archive"
+
+        isBlank() ->
+            "مصدر متاح"
+
+        else ->
+            this
+                .replace("VideoSourceProvider", "")
+                .replace("Provider", "")
+                .trim()
+                .ifBlank { "مصدر متاح" }
+    }
+}
+
+private fun SourceType.toArabicLabel(): String {
+    return when (this) {
+        SourceType.DOWNLOAD ->
+            "تنزيل مباشر"
+
+        SourceType.STREAM ->
+            "مشاهدة"
+
+        SourceType.SUBSCRIPTION ->
+            "يتطلب اشتراكًا"
+
+        SourceType.RENT ->
+            "إيجار"
+
+        SourceType.BUY ->
+            "شراء"
     }
 }
 
