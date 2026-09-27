@@ -5,12 +5,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.EpisodeDownloaderApp
 import com.example.data.model.Episode
+import com.example.data.model.EpisodeSource
 import com.example.data.network.EpisodeExtractor
 import com.example.data.network.SampleSource
+import com.example.data.network.SourceResolver
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,7 +82,8 @@ data class HomeUiState(
     val tvMazeResults: List<TvMazeSearchResult> = emptyList(),
     val tvMazeError: String? = null,
     val selectedTvMazeShowId: Int? = null,
-    val isTvMazeMetadata: Boolean = false
+    val isTvMazeMetadata: Boolean = false,
+    val episodeSources: Map<String, List<EpisodeSource>> = emptyMap()
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -85,6 +91,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as EpisodeDownloaderApp
     private val extractor = app.episodeExtractor
     private val downloadManager = app.downloadManager
+    private val sourceResolver = SourceResolver()
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -186,6 +193,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 isTvMazeMetadata = false,
                 detectedEpisodes = emptyList(),
                 selectedEpisodeIds = emptySet(),
+                episodeSources = emptyMap(),
                 statusMessage = null
             )
 
@@ -299,6 +307,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     emptyList(),
                 selectedEpisodeIds =
                     emptySet(),
+                episodeSources =
+                    emptyMap(),
                 seriesTitle =
                     show.name ?: "مسلسل",
                 statusMessage =
@@ -440,6 +450,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 null
                         )
 
+                    // يبدأ فحص المصادر بعد ظهور الحلقات مباشرة.
+                    // هذا العمل لا يمنع ظهور المواسم والحلقات.
+                    resolveEpisodeSourcesInBackground(episodes)
+
                 } else if (
                     response.code() == 429
                 ) {
@@ -489,6 +503,115 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             "تعذر تحميل الحلقات. حاول مرة أخرى.",
                         statusMessage =
                             null
+                    )
+            }
+        }
+    }
+
+    // ============================================================
+    // BACKGROUND SOURCE RESOLUTION
+    // ============================================================
+
+    private fun resolveEpisodeSourcesInBackground(
+        episodes: List<Episode>
+    ) {
+        if (episodes.isEmpty()) {
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+
+            try {
+                val resolved =
+                    coroutineScope {
+                        episodes
+                            .chunked(2)
+                            .flatMap { batch ->
+                                batch
+                                    .map { episode ->
+                                        async {
+                                            episode.id to
+                                                    sourceResolver.findSources(
+                                                        episode
+                                                    )
+                                        }
+                                    }
+                                    .awaitAll()
+                            }
+                    }
+
+                val sourceMap =
+                    resolved
+                        .filter { it.second.isNotEmpty() }
+                        .toMap()
+
+                if (sourceMap.isEmpty()) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            statusMessage =
+                                "تم تحميل الحلقات. لا توجد مصادر تنزيل قانونية تم العثور عليها حاليًا."
+                        )
+                    return@launch
+                }
+
+                val updatedEpisodes =
+                    _uiState.value.detectedEpisodes.map { episode ->
+
+                        val sources =
+                            sourceMap[episode.id]
+
+                        if (
+                            sources.isNullOrEmpty()
+                        ) {
+                            episode
+                        } else {
+                            val firstDownload =
+                                sources.firstOrNull {
+                                    it.isDirectDownload &&
+                                            it.url.isNotBlank()
+                                }
+
+                            episode.copy(
+                                downloadUrl =
+                                    firstDownload?.url
+                                        ?: episode.downloadUrl,
+
+                                sources =
+                                    sources,
+
+                                fileSizeFormatted =
+                                    if (
+                                        firstDownload != null
+                                    ) {
+                                        episode.fileSizeFormatted
+                                    } else {
+                                        "مصادر متاحة"
+                                    },
+
+                                formatQuality =
+                                    "مصدر قانوني متاح"
+                            )
+                        }
+                    }
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        detectedEpisodes =
+                            updatedEpisodes,
+
+                        episodeSources =
+                            sourceMap,
+
+                        statusMessage =
+                            "تم فحص مصادر التنزيل المتاحة."
+                    )
+
+            } catch (_: Exception) {
+
+                _uiState.value =
+                    _uiState.value.copy(
+                        statusMessage =
+                            "تم تحميل الحلقات، وتعذر إكمال فحص المصادر."
                     )
             }
         }
@@ -1218,12 +1341,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
         val state =
             _uiState.value
-
-        if (
-            state.isTvMazeMetadata
-        ) {
-            return
-        }
 
         val info =
             state.directVideoInfo
