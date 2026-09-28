@@ -2,11 +2,11 @@ package com.example.data.network
 
 import com.example.data.model.Episode
 import com.example.data.model.EpisodeSource
-import com.example.data.model.SourceType
 
 class SourceResolver(
     private val providers: List<VideoSourceProvider> = listOf(
-        InternetArchiveVideoSourceProvider()
+        InternetArchiveVideoSourceProvider(),
+        WikimediaCommonsVideoSourceProvider()
     )
 ) {
 
@@ -20,46 +20,44 @@ class SourceResolver(
 
             try {
 
-                val result =
-                    provider.findEpisodeSource(
+                val results =
+                    provider.findEpisodeSources(
                         seriesName = episode.seriesName,
                         seasonNumber = episode.seasonNumber,
                         episodeNumber = episode.episodeNumber,
                         episodeTitle = episode.title
                     )
 
-                if (result != null &&
-                    result.downloadUrl.isNotBlank()
-                ) {
+                for (result in results) {
 
-                    sources.add(
-                        EpisodeSource(
-                            id =
-                                "${provider::class.simpleName}_${episode.id}",
-
-                            name =
-                                provider::class.simpleName
-                                    ?: "مصدر تنزيل",
-
-                            url =
-                                result.downloadUrl,
-
-                            type =
-                                SourceType.DOWNLOAD,
-
-                            isDirectDownload =
-                                true,
-
-                            requiresSubscription =
-                                false,
-
-                            requiresPurchase =
-                                false,
-
-                            description =
-                                "تنزيل مباشر من مصدر قانوني"
-                        )
+                    sources.addAll(
+                        result.sources
                     )
+
+                    if (
+                        result.downloadUrl.isNotBlank() &&
+                        result.sources.isEmpty()
+                    ) {
+                        sources.add(
+                            EpisodeSource(
+                                id =
+                                    "${provider::class.simpleName}_${result.id}",
+
+                                name =
+                                    provider::class.simpleName
+                                        ?: "مصدر تنزيل",
+
+                                url =
+                                    result.downloadUrl,
+
+                                isDirectDownload =
+                                    true,
+
+                                description =
+                                    "تنزيل مباشر من مصدر قانوني"
+                            )
+                        )
+                    }
                 }
 
             } catch (_: Exception) {
@@ -67,6 +65,8 @@ class SourceResolver(
             }
         }
 
-        return sources.distinctBy { it.url }
+        return sources
+            .filter { it.url.isNotBlank() }
+            .distinctBy { it.url }
     }
 }
