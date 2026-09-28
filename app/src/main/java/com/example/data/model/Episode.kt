@@ -74,19 +74,77 @@ data class ArabicSubtitleInfo(
             emptyList()
 )
 
+/*
+ * حالة توفر المصدر.
+ */
+enum class SourceAvailability {
+    AVAILABLE,
+    NOT_AVAILABLE_IN_EGYPT,
+    UNKNOWN
+}
+
+/*
+ * طريقة الوصول إلى المصدر.
+ */
+enum class SourceAccessType {
+    FREE_WATCH,
+    SUBSCRIPTION,
+    RENT,
+    BUY,
+    DIRECT_DOWNLOAD,
+    WATCH_ONLY
+}
+
 data class EpisodeSource(
     val id: String,
     val name: String,
     val url: String,
+
     val type: SourceType = SourceType.DOWNLOAD,
+
     val isDirectDownload: Boolean = false,
+
     val requiresSubscription: Boolean = false,
+
     val requiresPurchase: Boolean = false,
+
     val description: String = "",
 
     val arabicSubtitle:
         ArabicSubtitleInfo =
-            ArabicSubtitleInfo()
+            ArabicSubtitleInfo(),
+
+    /*
+     * هل المصدر متاح حاليًا في مصر؟
+     */
+    val availability:
+        SourceAvailability =
+            SourceAvailability.UNKNOWN,
+
+    /*
+     * كيف يستطيع المستخدم الوصول للمحتوى؟
+     */
+    val accessType:
+        SourceAccessType =
+            SourceAccessType.WATCH_ONLY,
+
+    /*
+     * رابط المشاهدة الرسمي.
+     *
+     * قد يكون مختلفًا عن رابط التنزيل.
+     */
+    val watchUrl: String? = null,
+
+    /*
+     * رابط التنزيل المباشر القانوني،
+     * إذا كان متاحًا.
+     */
+    val downloadUrl: String? = null,
+
+    /*
+     * الدولة التي تم التحقق من التوفر فيها.
+     */
+    val countryCode: String = "EG"
 )
 
 enum class SourceType {
@@ -110,10 +168,18 @@ data class Episode(
     // المصادر المتعددة الجديدة للحلقة
     val sources: List<EpisodeSource> = emptyList(),
 
-    val fileSizeFormatted: String = "150 ميجابايت",
-    val fileSizeBytes: Long = 150 * 1024 * 1024L,
-    val duration: String = "24:00",
-    val formatQuality: String = "1080p عالي الدقة",
+    val fileSizeFormatted: String =
+        "150 ميجابايت",
+
+    val fileSizeBytes: Long =
+        150 * 1024 * 1024L,
+
+    val duration: String =
+        "24:00",
+
+    val formatQuality: String =
+        "1080p عالي الدقة",
+
     val isSelected: Boolean = true
 )
 
@@ -131,5 +197,5 @@ data class AppSettings(
     val wifiOnly: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val floatingOverlayEnabled: Boolean = false,
-    val languageCode: String = "ar" // "ar" (default), "en", "system"
+    val languageCode: String = "ar"
 )
