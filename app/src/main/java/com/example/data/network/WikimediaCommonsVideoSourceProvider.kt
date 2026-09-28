@@ -1,5 +1,11 @@
 package com.example.data.network
 
+import com.example.data.model.ArabicEvidenceType
+import com.example.data.model.ArabicSubtitleInfo
+import com.example.data.model.ArabicSubtitleStatus
+import com.example.data.model.ArabicSubtitleVerificationRecord
+import com.example.data.model.ArabicStatusTransitionReason
+import com.example.data.model.ArabicConflictType
 import com.example.data.model.Episode
 import com.example.data.model.EpisodeSource
 import com.example.data.model.SourceType
@@ -166,6 +172,23 @@ class WikimediaCommonsVideoSourceProvider : VideoSourceProvider {
                 continue
             }
 
+            val arabicSubtitle =
+                findArabicSubtitle(
+                    fileTitle = title
+                )
+
+            /*
+             * Batchy لا يعرض مصدر Wikimedia
+             * إلا إذا وجدنا ترجمة عربية فعلية
+             * مرتبطة بنفس ملف الفيديو.
+             */
+            if (
+                arabicSubtitle.status !=
+                    ArabicSubtitleStatus.VERIFIED
+            ) {
+                continue
+            }
+
             val source =
                 EpisodeSource(
                     id =
@@ -190,7 +213,10 @@ class WikimediaCommonsVideoSourceProvider : VideoSourceProvider {
                         false,
 
                     description =
-                        "فيديو من Wikimedia Commons — تحقق من ترخيص الملف قبل الاستخدام"
+                        "فيديو من Wikimedia Commons مع ترجمة عربية مؤكدة",
+
+                    arabicSubtitle =
+                        arabicSubtitle
                 )
 
             results.add(
@@ -242,17 +268,286 @@ class WikimediaCommonsVideoSourceProvider : VideoSourceProvider {
             .distinctBy { it.downloadUrl }
     }
 
+    private fun findArabicSubtitle(
+        fileTitle: String
+    ): ArabicSubtitleInfo {
+
+        val checkedAt =
+            System.currentTimeMillis()
+
+        val validForMillis =
+            24L * 60L * 60L * 1000L
+
+        val expiresAt =
+            checkedAt + validForMillis
+
+        val mediaFileName =
+            fileTitle.removePrefix("File:")
+
+        if (mediaFileName.isBlank()) {
+
+            return ArabicSubtitleInfo(
+                status =
+                    ArabicSubtitleStatus.UNKNOWN,
+
+                verificationSource =
+                    "Wikimedia Commons TimedText",
+
+                checkedAt =
+                    checkedAt,
+
+                expiresAt =
+                    expiresAt
+            )
+        }
+
+        val encodedPrefix =
+            URLEncoder.encode(
+                "$mediaFileName.ar.",
+                "UTF-8"
+            )
+
+        val url =
+            "$apiUrl" +
+                "?action=query" +
+                "&format=json" +
+                "&list=allpages" +
+                "&apnamespace=102" +
+                "&apprefix=$encodedPrefix" +
+                "&aplimit=10"
+
+        val request =
+            Request.Builder()
+                .url(url)
+                .header(
+                    "User-Agent",
+                    "Batchy/1.0 (Android app)"
+                )
+                .build()
+
+        return try {
+
+            client.newCall(request)
+                .execute()
+                .use { response ->
+
+                    if (!response.isSuccessful) {
+
+                        return ArabicSubtitleInfo(
+                            status =
+                                ArabicSubtitleStatus.UNKNOWN,
+
+                            verificationSource =
+                                "Wikimedia Commons TimedText",
+
+                            checkedAt =
+                                checkedAt,
+
+                            expiresAt =
+                                expiresAt
+                        )
+                    }
+
+                    val body =
+                        response.body?.string()
+                            ?: return ArabicSubtitleInfo(
+                                status =
+                                    ArabicSubtitleStatus.UNKNOWN,
+
+                                verificationSource =
+                                    "Wikimedia Commons TimedText",
+
+                                checkedAt =
+                                    checkedAt,
+
+                                expiresAt =
+                                    expiresAt
+                            )
+
+                    val root =
+                        JSONObject(body)
+
+                    val queryObject =
+                        root.optJSONObject("query")
+
+                    val pages =
+                        queryObject?.optJSONArray("allpages")
+
+                    if (
+                        pages == null ||
+                        pages.length() == 0
+                    ) {
+
+                        return ArabicSubtitleInfo(
+                            status =
+                                ArabicSubtitleStatus.NOT_AVAILABLE,
+
+                            verificationSource =
+                                "Wikimedia Commons TimedText",
+
+                            checkedAt =
+                                checkedAt,
+
+                            expiresAt =
+                                expiresAt
+                        )
+                    }
+
+                    val subtitlePage =
+                        pages.optJSONObject(0)
+
+                    val subtitleTitle =
+                        subtitlePage?.optString("title")
+                            ?: ""
+
+                    if (subtitleTitle.isBlank()) {
+
+                        return ArabicSubtitleInfo(
+                            status =
+                                ArabicSubtitleStatus.NOT_AVAILABLE,
+
+                            verificationSource =
+                                "Wikimedia Commons TimedText",
+
+                            checkedAt =
+                                checkedAt,
+
+                            expiresAt =
+                                expiresAt
+                        )
+                    }
+
+                    val evidenceId =
+                        subtitleTitle
+
+                    val evidenceUrl =
+                        "https://commons.wikimedia.org/wiki/" +
+                            URLEncoder.encode(
+                                subtitleTitle
+                                    .replace(" ", "_"),
+                                "UTF-8"
+                            )
+
+                    val record =
+                        ArabicSubtitleVerificationRecord(
+                            id =
+                                "wikimedia_ar_$evidenceId",
+
+                            mediaId =
+                                fileTitle,
+
+                            episodeId =
+                                null,
+
+                            sourceId =
+                                fileTitle,
+
+                            status =
+                                ArabicSubtitleStatus.VERIFIED,
+
+                            evidenceType =
+                                ArabicEvidenceType
+                                    .SUBTITLE_FILE_METADATA,
+
+                            evidenceProvider =
+                                "Wikimedia Commons TimedText",
+
+                            evidenceId =
+                                evidenceId,
+
+                            evidenceUrl =
+                                evidenceUrl,
+
+                            languageCode =
+                                "ar",
+
+                            checkedAt =
+                                checkedAt,
+
+                            validForMillis =
+                                validForMillis,
+
+                            expiresAt =
+                                expiresAt,
+
+                            previousStatus =
+                                null,
+
+                            transitionReason =
+                                ArabicStatusTransitionReason
+                                    .VERIFIED_BY_STRONG_POSITIVE_EVIDENCE,
+
+                            conflictType =
+                                ArabicConflictType
+                                    .NO_CONFLICT,
+
+                            notes =
+                                "تم العثور على TimedText عربية مرتبطة بنفس ملف الفيديو"
+                        )
+
+                    ArabicSubtitleInfo(
+                        status =
+                            ArabicSubtitleStatus.VERIFIED,
+
+                        languageCode =
+                            "ar",
+
+                        verificationSource =
+                            "Wikimedia Commons TimedText",
+
+                        evidenceId =
+                            evidenceId,
+
+                        checkedAt =
+                            checkedAt,
+
+                        expiresAt =
+                            expiresAt,
+
+                        verificationHistory =
+                            listOf(record)
+                    )
+                }
+
+        } catch (_: Exception) {
+
+            ArabicSubtitleInfo(
+                status =
+                    ArabicSubtitleStatus.UNKNOWN,
+
+                verificationSource =
+                    "Wikimedia Commons TimedText",
+
+                checkedAt =
+                    checkedAt,
+
+                expiresAt =
+                    expiresAt
+            )
+        }
+    }
+
     private fun isVideoFile(
         mime: String,
         mediaType: String,
         title: String
     ): Boolean {
 
-        if (mediaType.equals("VIDEO", ignoreCase = true)) {
+        if (
+            mediaType.equals(
+                "VIDEO",
+                ignoreCase = true
+            )
+        ) {
             return true
         }
 
-        if (mime.startsWith("video/", ignoreCase = true)) {
+        if (
+            mime.startsWith(
+                "video/",
+                ignoreCase = true
+            )
+        ) {
             return true
         }
 
@@ -279,10 +574,12 @@ class WikimediaCommonsVideoSourceProvider : VideoSourceProvider {
             bytes / (1024.0 * 1024.0)
 
         return if (megabytes < 1024) {
+
             String.format(
                 "%.1f ميجابايت",
                 megabytes
             )
+
         } else {
 
             val gigabytes =
