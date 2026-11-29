@@ -67,7 +67,11 @@ function App() {
   const [localProjects, setLocalProjects] = useState<ProjectItem[]>(loadProjects)
   const [projectFilter, setProjectFilter] = useState<ProjectFilter>('all')
   useEffect(() => {
-    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(localProjects))
+    try {
+      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(localProjects))
+    } catch {
+      setNotice('تعذر حفظ التغييرات محليًا. صدّر نسخة JSON وحرّر مساحة التخزين في المتصفح.')
+    }
   }, [localProjects])
   const visibleProjects = localProjects.filter(project => {
     const matchesSearch = project.title.toLocaleLowerCase().includes(search.toLocaleLowerCase())
