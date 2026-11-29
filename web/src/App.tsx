@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import {
+  Activity, ArrowDownLeft, ArrowLeft, ArrowUpLeft, AudioLines, BarChart3,
+  Bell, BookOpen, Check, ChevronDown, CircleHelp, Clapperboard, Clock3,
+  Command, Compass, FileText, Film, FolderKanban, Gauge, Globe2, Image,
+  LayoutDashboard, Lightbulb, ListVideo, Menu, Mic2, MoreHorizontal,
+  Play, Plus, Search, Settings2, ShieldCheck, Sparkles, Subtitles,
+  WandSparkles, X, Youtube, Zap,
+} from 'lucide-react'
+
+type Page = 'overview' | 'projects' | 'studio' | 'team' | 'analytics' | 'settings'
+const navItems: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'overview', label: 'الرئيسية', icon: LayoutDashboard },
+  { id: 'projects', label: 'مشاريعي', icon: FolderKanban },
+  { id: 'studio', label: 'استوديو الإنتاج', icon: Clapperboard },
+  { id: 'team', label: 'فريق الذكاء الاصطناعي', icon: Sparkles },
+  { id: 'analytics', label: 'التحليلات', icon: BarChart3 },
+]
+const projects = [
+  { title: 'أسرار المحيطات العميقة', type: 'فيديو طويل', status: 'قيد كتابة السيناريو', progress: 32, color: 'blue', date: 'منذ ساعتين', icon: '🌊' },
+  { title: '5 اختراعات غيّرت العالم', type: 'YouTube Shorts', status: 'جاهز للمراجعة', progress: 86, color: 'purple', date: 'أمس', icon: '💡' },
+  { title: 'كيف يعمل الذكاء الاصطناعي؟', type: 'فيديو طويل', status: 'اكتمل الإنتاج', progress: 100, color: 'green', date: 'منذ 3 أيام', icon: '🤖' },
+]
+const agents = [
+  { icon: Compass, name: 'باحث الأفكار', desc: 'يكتشف المواضيع الرائجة وفرص المحتوى', tone: 'violet' },
+  { icon: FileText, name: 'كاتب السيناريو', desc: 'يكتب نصوصًا جذابة مبنية على البحث', tone: 'blue' },
+  { icon: Image, name: 'المخرج الفني', desc: 'يخطط المشاهد والصور المصغرة', tone: 'pink' },
+  { icon: AudioLines, name: 'منتج الصوت', desc: 'يجهز التعليق الصوتي والموسيقى', tone: 'orange' },
+  { icon: Film, name: 'المونتير', desc: 'يرتب المشاهد والإيقاع والانتقالات', tone: 'green' },
+  { icon: Gauge, name: 'خبير YouTube SEO', desc: 'يحسن العنوان والوصف والكلمات المفتاحية', tone: 'cyan' },
+]
+function App() {
+  const [page, setPage] = useState<Page>('overview')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [showCreate, setShowCreate] = useState(false)
+  const [projectName, setProjectName] = useState('')
+  const [projectType, setProjectType] = useState('long')
+  const [notice, setNotice] = useState('')
+  const [search, setSearch] = useState('')
+  const [localProjects, setLocalProjects] = useState(projects)
+  const current = navItems.find(item => item.id === page)?.label ?? 'الإعدادات'
+
+  function createProject() {
+    if (!projectName.trim()) return
+    setLocalProjects([{ title: projectName.trim(), type: projectType === 'short' ? 'YouTube Shorts' : 'فيديو طويل', status: 'مسودة جديدة', progress: 0, color: 'blue', date: 'الآن', icon: '✨' }, ...localProjects])
+    setProjectName('')
+    setShowCreate(false)
+    setPage('projects')
+    setNotice('تم إنشاء المشروع كمسودة محلية. ربط خدمات الذكاء الاصطناعي سيأتي في مرحلة التكامل.')
+  }
+
+  return <div className="app-shell">
+    <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
+      <div className="brand"><div className="brand-mark"><Play size={19} fill="currentColor" /></div><div><b>TUBEMIND<span> AI</span></b><small>YOUR CONTENT STUDIO</small></div><button className="mobile-close icon-button" onClick={() => setMenuOpen(false)} aria-label="إغلاق القائمة"><X /></button></div>
+      <div className="workspace-switch"><div className="workspace-avatar">W</div><div><b>مساحة العمل الرئيسية</b><small>الخطة المجانية التجريبية</small></div><ChevronDown size={15} /></div>
+      <div className="nav-caption">مساحة العمل</div>
+      <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => { setPage(item.id); setMenuOpen(false) }}><item.icon size={18} /><span>{item.label}</span>{item.id === 'studio' && <span className="nav-new">جديد</span>}</button>)}</nav>
+      <div className="nav-caption tools-caption">أدوات الإنتاج</div>
+      <button className="nav-item" onClick={() => { setPage('studio'); setMenuOpen(false) }}><Lightbulb size={18} /><span>مولّد الأفكار</span></button>
+      <button className="nav-item" onClick={() => { setPage('studio'); setMenuOpen(false) }}><Mic2 size={18} /><span>استوديو الصوت</span></button>
+      <button className="nav-item" onClick={() => { setPage('studio'); setMenuOpen(false) }}><Subtitles size={18} /><span>الترجمة والتفريغ</span></button>
+      <div className="sidebar-spacer" />
+      <div className="help-card"><div className="help-icon"><CircleHelp size={18} /></div><b>محتاج مساعدة؟</b><p>اكتشف كيف يعمل فريقك الذكي خطوة بخطوة.</p><button onClick={() => setNotice('دليل الاستخدام سيتم إضافته قريبًا.')}>استكشف الدليل <ArrowLeft size={14} /></button></div>
+      <button className="nav-item settings-link" onClick={() => setPage('settings')}><Settings2 size={18} /><span>الإعدادات</span></button>
+      <div className="profile-row"><div className="profile-avatar">W</div><div><b>صانع المحتوى</b><small>مساحة شخصية</small></div><MoreHorizontal size={19} /></div>
+    </aside>
+    {menuOpen && <button className="mobile-scrim" onClick={() => setMenuOpen(false)} aria-label="إغلاق القائمة" />}
+    <main className="main-area">
+      <header className="topbar"><div className="topbar-right"><button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="فتح القائمة"><Menu /></button><div className="breadcrumb">مساحة العمل <span>/</span> <b>{current}</b></div></div><div className="topbar-actions"><label className="search-box"><Search size={16} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث في مشاريعك..." /></label><button className="icon-button notification" aria-label="الإشعارات"><Bell size={18} /><i /></button><div className="top-avatar">W</div></div></header>
+      <div className="page-content">
+        {notice && <div className="notice"><Check size={17} /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="إغلاق"><X size={16} /></button></div>}
+        {page === 'overview' && <Overview onCreate={() => setShowCreate(true)} onNavigate={setPage} items={localProjects} />}
+        {page === 'projects' && <Projects items={localProjects.filter(p => p.title.includes(search) || !search)} onCreate={() => setShowCreate(true)} />}
+        {page === 'studio' && <Studio onCreate={() => setShowCreate(true)} />}
+        {page === 'team' && <Team />}
+        {page === 'analytics' && <Analytics />}
+        {page === 'settings' && <Settings />}
+      </div>
+      <footer className="footer"><span>© 2026 TUBEMIND AI</span><span><i className="status-dot" /> كل الأنظمة الأساسية جاهزة للتهيئة</span><a href="https://www.youtube.com/" target="_blank" rel="noreferrer"><Youtube size={14} /> YouTube</a></footer>
+    </main>
+    {showCreate && <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setShowCreate(false) }}><section className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="modal-head"><div><span className="eyebrow">ابدأ فكرة جديدة</span><h2 id="create-title">أنشئ مشروع محتوى</h2></div><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="إغلاق"><X /></button></div><label className="field-label">اسم المشروع</label><input className="text-field" autoFocus value={projectName} onChange={e => setProjectName(e.target.value)} placeholder="مثال: أسرار الفضاء التي لا تعرفها..." /><label className="field-label">نوع المحتوى</label><div className="type-options"><button className={projectType === 'long' ? 'selected' : ''} onClick={() => setProjectType('long')}><Film /><b>فيديو طويل</b><small>محتوى تفصيلي لليوتيوب</small></button><button className={projectType === 'short' ? 'selected' : ''} onClick={() => setProjectType('short')}><Zap /><b>Shorts</b><small>فيديو قصير وسريع</small></button></div><button className="primary-button full-button" disabled={!projectName.trim()} onClick={createProject}><Plus size={17} /> إنشاء المشروع <ArrowLeft size={16} /></button><p className="modal-note">سيتم حفظ المشروع كمسودة. لن يتم نشر أي محتوى دون موافقتك.</p></section></div>}
+  </div>
+}
+
+function PageHeading({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: React.ReactNode }) {
+  return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>
+}
+function Overview({ onCreate, onNavigate, items }: { onCreate: () => void; onNavigate: (page: Page) => void; items: typeof projects }) {
+  return <>
+    <PageHeading eyebrow="الأحد، 29 نوفمبر 2026" title="أهلاً بك في استوديو المحتوى 👋" description="حوّل أفكارك إلى فيديوهات احترافية، ودع فريق الذكاء الاصطناعي يساعدك في كل خطوة." action={<button className="primary-button" onClick={onCreate}><Plus size={17} /> مشروع جديد</button>} />
+    <section className="hero-banner"><div className="hero-copy"><div className="hero-pill"><Sparkles size={13} /> استوديو صناعة المحتوى الذكي</div><h2>فكرتك تستحق أن<br /><span>يراها العالم.</span></h2><p>من أول فكرة إلى فيديو جاهز للنشر — فريق متكامل من وكلاء الذكاء الاصطناعي يعمل معك.</p><button className="hero-button" onClick={onCreate}>ابدأ مشروعك الأول <ArrowLeft size={16} /></button></div><div className="hero-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="hero-core"><Play size={34} fill="currentColor" /></div><div className="orbit-chip chip-one"><Lightbulb /></div><div className="orbit-chip chip-two"><AudioLines /></div><div className="orbit-chip chip-three"><Film /></div><div className="orbit-chip chip-four"><Image /></div><div className="hero-spark spark-one">✦</div><div className="hero-spark spark-two">✧</div></div><div className="hero-glow" /></section>
+    <div className="section-title"><div><h2>نظرة عامة</h2><p>ملخص نشاط مساحة العمل</p></div><span className="live-label"><i /> مساحة العمل</span></div>
+    <div className="stats-grid"><Stat icon={FolderKanban} label="إجمالي المشاريع" value={String(items.length).padStart(2,'0')} delta="مشاريعك الحالية" tone="blue" /><Stat icon={Clapperboard} label="قيد الإنتاج" value="02" delta="تحتاج إلى متابعة" tone="violet" /><Stat icon={Check} label="جاهز للمراجعة" value="01" delta="بانتظار قرارك" tone="green" /><Stat icon={Clock3} label="وقت تم توفيره" value="—" delta="سيظهر بعد تفعيل التكامل" tone="orange" /></div>
+    <div className="content-grid"><section className="panel projects-panel"><div className="panel-heading"><div><h3>المشاريع الأخيرة</h3><p>تابع تقدم أعمالك الإبداعية</p></div><button className="text-button" onClick={() => onNavigate('projects')}>عرض الكل <ArrowLeft size={14} /></button></div><div className="project-list">{items.slice(0,3).map((p,i)=><ProjectRow key={p.title+i} project={p} />)}</div></section><section className="panel pipeline-panel"><div className="panel-heading"><div><h3>خط إنتاج الفيديو</h3><p>رحلة الفكرة حتى النشر</p></div><span className="pipeline-count">6 مراحل</span></div><div className="pipeline">{[{icon:Lightbulb,label:'الفكرة والبحث'},{icon:FileText,label:'كتابة السيناريو'},{icon:Image,label:'المشاهد والصور'},{icon:Mic2,label:'التعليق الصوتي'},{icon:Film,label:'المونتاج'},{icon:Youtube,label:'المراجعة والنشر'}].map((s,i)=><div className="pipeline-step" key={s.label}><div className={`pipeline-icon step-${i}`}><s.icon size={16}/></div><span>{s.label}</span>{i===0?<Check size={14} className="step-check"/>:<span className="step-lock">·</span>}</div>)}</div><div className="pipeline-foot"><ShieldCheck size={15}/> النشر لا يتم إلا بعد موافقتك</div></section></div>
+    <div className="bottom-promo"><div className="promo-icon"><Command /></div><div><b>كل أدواتك الإبداعية في مكان واحد</b><p>اكتشف فريق الذكاء الاصطناعي وتعرّف على مهام كل وكيل.</p></div><button className="secondary-button" onClick={() => onNavigate('team')}>اكتشف الفريق <ArrowLeft size={15}/></button></div>
+  </>
+}
+function Stat({ icon: Icon, label, value, delta, tone }: { icon: typeof Activity; label: string; value: string; delta: string; tone: string }) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><span className="stat-label">{label}</span><strong>{value}</strong><small>{delta}</small></div> }
+function ProjectRow({ project }: { project: typeof projects[number] }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
+function Projects({ items, onCreate }: { items: typeof projects; onCreate: () => void }) { return <><PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/><div className="filter-row"><button className="filter-chip selected">الكل <span>{items.length}</span></button><button className="filter-chip">قيد الإنتاج</button><button className="filter-chip">جاهز للمراجعة</button><button className="filter-chip">مكتمل</button></div><div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className="status-tag working">{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div></div></article>)}</div>{items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}</> }
+function Studio({ onCreate }: { onCreate: () => void }) { return <><PageHeading eyebrow="مساحة الإبداع" title="استوديو الإنتاج" description="ابدأ من فكرة، ثم وجّه فريقك الذكي لإعداد عناصر الفيديو خطوة بخطوة."/><div className="studio-intro"><div className="studio-intro-icon"><WandSparkles size={27}/></div><div><h2>ما الذي تريد صنعه اليوم؟</h2><p>اختر نقطة البداية وسنجهز لك مساحة العمل المناسبة.</p></div></div><div className="studio-grid">{[{icon:Lightbulb,title:'اكتشاف فكرة',desc:'ابحث عن موضوعات وفرص محتوى تناسب قناتك.',tag:'بحث واتجاهات'},{icon:FileText,title:'كتابة سيناريو',desc:'حوّل فكرتك إلى نص منظم ومشوق للمشاهد.',tag:'كتابة إبداعية'},{icon:Image,title:'تخطيط المشاهد',desc:'أنشئ تصورًا بصريًا لكل لقطة في الفيديو.',tag:'إخراج فني'},{icon:Mic2,title:'إعداد التعليق الصوتي',desc:'جهز النص للتسجيل أو مزودات تحويل النص لصوت.',tag:'صوت'},{icon:Film,title:'تجهيز المونتاج',desc:'رتب المشاهد واللقطات والترجمة في خطة تحرير.',tag:'ما بعد الإنتاج'},{icon:Youtube,title:'تحسين YouTube',desc:'جهز العنوان والوصف والكلمات المفتاحية والصورة.',tag:'SEO'}].map((x,i)=><button className="studio-tool" key={x.title} onClick={onCreate}><div className={`tool-icon tool-${i}`}><x.icon size={21}/></div><span className="tool-tag">{x.tag}</span><h3>{x.title}</h3><p>{x.desc}</p><span className="tool-link">ابدأ الآن <ArrowLeft size={14}/></span></button>)}</div><div className="notice info-notice"><ShieldCheck size={17}/><span>هذه واجهة تأسيسية: أدوات التوليد الفعلية ستُفعّل بعد توصيل مزودات الذكاء الاصطناعي والصوت والفيديو.</span></div></> }
+function Team() { return <><PageHeading eyebrow="فريقك الإبداعي" title="فريق الذكاء الاصطناعي" description="وكلاء متخصصون يتعاونون في مراحل إنتاج المحتوى. كل دور واضح ويمكن مراجعته."/><div className="agent-summary"><div className="agent-orb"><Sparkles/></div><div><b>مدير الإنتاج الذكي</b><p>ينسق المهام ويوزع العمل على الوكلاء بالترتيب المناسب.</p></div><span className="status-tag draft">بانتظار التهيئة</span></div><div className="agent-grid">{agents.map((a,i)=><article className="agent-card" key={a.name}><div className={`agent-icon ${a.tone}`}><a.icon size={21}/></div><span className="agent-number">AGENT 0{i+1}</span><h3>{a.name}</h3><p>{a.desc}</p><div className="agent-card-foot"><span><i/> غير متصل بمزود AI</span><MoreHorizontal size={17}/></div></article>)}</div><div className="notice info-notice"><ShieldCheck size={17}/><span>لن يتم تشغيل وكلاء بخدمات خارجية أو استهلاك أي رصيد مدفوع قبل موافقتك وتحديد المزود.</span></div></> }
+function Analytics() { return <><PageHeading eyebrow="أداء قناتك" title="التحليلات" description="لوحة متابعة أداء المحتوى والقنوات المتصلة."/><div className="connect-card"><div className="connect-logo"><Youtube size={28}/></div><div><h2>اربط قناتك على YouTube</h2><p>بعد الربط، ستتمكن من متابعة المشاهدات ووقت المشاهدة ونمو المشتركين.</p></div><button className="secondary-button" onClick={()=>alert('تكامل YouTube OAuth سيتم تنفيذه في مرحلة ربط القنوات.')}>إعداد الربط <ArrowLeft size={15}/></button></div><div className="stats-grid analytics-stats"><Stat icon={Play} label="المشاهدات" value="—" delta="بانتظار ربط القناة" tone="blue"/><Stat icon={Clock3} label="وقت المشاهدة" value="—" delta="بانتظار ربط القناة" tone="violet"/><Stat icon={Activity} label="المشتركون" value="—" delta="بانتظار ربط القناة" tone="green"/><Stat icon={BarChart3} label="متوسط التفاعل" value="—" delta="بانتظار ربط القناة" tone="orange"/></div></> }
+function Settings() { return <><PageHeading eyebrow="تفضيلاتك" title="الإعدادات" description="إعداد مساحة العمل واللغة ومزودات الخدمات."/><div className="settings-list"><div><div><Globe2/><section><b>لغة الواجهة</b><small>العربية — من اليمين إلى اليسار</small></section></div><span className="setting-value">العربية <ChevronDown size={15}/></span></div><div><div><ShieldCheck/><section><b>مراجعة النشر</b><small>لا يتم النشر إلا بعد موافقتك الصريحة</small></section></div><span className="setting-enabled"><Check size={14}/> مفعّل دائمًا</span></div><div><div><Zap/><section><b>مزودات الذكاء الاصطناعي</b><small>لا توجد مفاتيح API أو خدمات مدفوعة مفعّلة</small></section></div><span className="status-tag draft">غير مهيّأ</span></div><div><div><BookOpen/><section><b>مركز المساعدة</b><small>دليل إعداد مساحة العمل واستخدامها</small></section></div><ArrowLeft size={17}/></div></div></> }
+
+export default App
