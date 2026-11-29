@@ -45,6 +45,11 @@ export function createServer({ allowedOrigins = ['http://localhost:5173'], clock
 
     const now = clock()
     const key = req.socket.remoteAddress ?? 'unknown'
+    if (limits.size > 10_000) {
+      for (const [client, entry] of limits) {
+        if (now - entry.startedAt >= WINDOW_MS) limits.delete(client)
+      }
+    }
     const current = limits.get(key)
     if (!current || now - current.startedAt >= WINDOW_MS) {
       limits.set(key, { startedAt: now, count: 1 })
