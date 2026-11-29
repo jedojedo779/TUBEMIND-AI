@@ -19,7 +19,7 @@ npm run typecheck
 npm run build
 ```
 
-## Product direction
+## API foundation\n\nA dependency-free Node.js read-only API foundation is available under `server/`. Run it with `npm run dev:api`; its health and provider-catalog routes are documented in [server/README.md](server/README.md). The frontend development server proxies `/api` requests to this local API. The API currently has no authentication, database, AI adapters, or write endpoints and is not ready to host private user data.\n\n## Product direction
 
 - Idea research and channel/topic planning
 - Script writing and review
@@ -48,11 +48,11 @@ npm run build
 - Script copying and UTF-8 plain-text download from the project editor.
 - Defensive validation when loading saved project data from browser storage.
 - Existing Android downloader source remains intact under `app/`.
-- GitHub Actions validates TypeScript and production builds.
+- Read-only Node.js API foundation with exact-origin CORS allowlisting, basic security headers, and in-memory request throttling.\n- API route/security tests run in GitHub Actions.\n- GitHub Actions validates API tests, TypeScript, and production builds.
 
 ## Not implemented yet
 
-- Server-side database persistence and user accounts.
+- Server-side database persistence and user accounts.\n- Authentication, authorization, durable rate limiting, and production-grade API hardening.
 - Real AI research, script generation, image/video generation, or text-to-speech.
 - Media rendering/export pipeline.
 - YouTube OAuth, uploads, and analytics API integration.
