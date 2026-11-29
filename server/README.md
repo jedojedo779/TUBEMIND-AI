@@ -15,7 +15,7 @@ The API listens on `0.0.0.0:3001` by default.
 
 ## Environment
 
-Copy `.env.example` to `.env` and adjust values for your environment. Do not commit real credentials.
+Copy `config/env.example` to `.env` and adjust values for your environment. The example contains no credentials. Do not commit real credentials.
 
 - `PORT`: HTTP port (default `3001`).
 - `HOST`: bind address (default `0.0.0.0`).
