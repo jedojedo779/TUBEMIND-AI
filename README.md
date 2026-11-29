@@ -44,6 +44,8 @@ npm run build
 - Editable project workspace with a script editor, outline template, description, status, and progress controls.
 - Automatic local-browser persistence for project data and scripts (not cloud sync).
 - Local project deletion with confirmation.
+- JSON backup export and restore for project data; imports validate records and skip IDs that already exist.
+- Defensive validation when loading saved project data from browser storage.
 - Existing Android downloader source remains intact under `app/`.
 - GitHub Actions validates TypeScript and production builds.
 
