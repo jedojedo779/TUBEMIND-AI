@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "npm run dev --workspace @tubemind/web",
     "build": "npm run build --workspace @tubemind/web",
-    "typecheck": "npm run typecheck --workspace @tubemind/web"
+    "typecheck": "npm run typecheck --workspace @tubemind/web",
+    "dev:api": "node server/index.mjs",
+    "test:api": "node --test server/test/*.test.mjs"
   },
   "engines": {
     "node": ">=20"
