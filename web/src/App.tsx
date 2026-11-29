@@ -8,8 +8,9 @@ import {
   WandSparkles, X, Youtube, Zap,
 } from 'lucide-react'
 
-type Page = 'overview' | 'projects' | 'studio' | 'team' | 'analytics' | 'settings'
+type Page = 'overview' | 'projects' | 'studio' | 'team' | 'analytics' | 'settings' | 'editor'
 type ProjectFilter = 'all' | 'active' | 'review' | 'done'
+type ProjectItem = { id: string; title: string; type: string; status: string; progress: number; color: string; date: string; icon: string; script?: string; description?: string }
 const PROJECTS_STORAGE_KEY = 'tubemind-ai.projects.v1'
 const navItems: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'الرئيسية', icon: LayoutDashboard },
@@ -18,10 +19,10 @@ const navItems: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'team', label: 'فريق الذكاء الاصطناعي', icon: Sparkles },
   { id: 'analytics', label: 'التحليلات', icon: BarChart3 },
 ]
-const projects = [
-  { title: 'أسرار المحيطات العميقة', type: 'فيديو طويل', status: 'قيد كتابة السيناريو', progress: 32, color: 'blue', date: 'منذ ساعتين', icon: '🌊' },
-  { title: '5 اختراعات غيّرت العالم', type: 'YouTube Shorts', status: 'جاهز للمراجعة', progress: 86, color: 'purple', date: 'أمس', icon: '💡' },
-  { title: 'كيف يعمل الذكاء الاصطناعي؟', type: 'فيديو طويل', status: 'اكتمل الإنتاج', progress: 100, color: 'green', date: 'منذ 3 أيام', icon: '🤖' },
+const projects: ProjectItem[] = [
+  { id: 'sample-ocean', title: 'أسرار المحيطات العميقة', type: 'فيديو طويل', status: 'قيد كتابة السيناريو', progress: 32, color: 'blue', date: 'منذ ساعتين', icon: '🌊' },
+  { id: 'sample-inventions', title: '5 اختراعات غيّرت العالم', type: 'YouTube Shorts', status: 'جاهز للمراجعة', progress: 86, color: 'purple', date: 'أمس', icon: '💡' },
+  { id: 'sample-ai', title: 'كيف يعمل الذكاء الاصطناعي؟', type: 'فيديو طويل', status: 'اكتمل الإنتاج', progress: 100, color: 'green', date: 'منذ 3 أيام', icon: '🤖' },
 ]
 const agents = [
   { icon: Compass, name: 'باحث الأفكار', desc: 'يكتشف المواضيع الرائجة وفرص المحتوى', tone: 'violet' },
@@ -36,13 +37,14 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
   const [projectName, setProjectName] = useState('')
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [projectType, setProjectType] = useState('long')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [localProjects, setLocalProjects] = useState(() => {
     try {
       const saved = localStorage.getItem(PROJECTS_STORAGE_KEY)
-      return saved ? JSON.parse(saved) as typeof projects : projects
+      return saved ? JSON.parse(saved) as ProjectItem[] : projects
     } catch {
       return projects
     }
@@ -59,11 +61,20 @@ function App() {
       || (projectFilter === 'done' && project.progress === 100)
     return matchesSearch && matchesFilter
   })
-  const current = navItems.find(item => item.id === page)?.label ?? 'الإعدادات'
+  const current = page === 'editor' ? 'محرر المشروع' : navItems.find(item => item.id === page)?.label ?? 'الإعدادات'
+  const activeProject = localProjects.find(project => project.id === activeProjectId) ?? null
+  function openProject(project: ProjectItem) {
+    setActiveProjectId(project.id)
+    setPage('editor')
+  }
+  function updateActiveProject(patch: Partial<ProjectItem>) {
+    if (!activeProjectId) return
+    setLocalProjects(current => current.map(project => project.id === activeProjectId ? { ...project, ...patch, date: 'الآن' } : project))
+  }
 
   function createProject() {
     if (!projectName.trim()) return
-    setLocalProjects(current => [{ title: projectName.trim(), type: projectType === 'short' ? 'YouTube Shorts' : 'فيديو طويل', status: 'مسودة جديدة', progress: 0, color: 'blue', date: 'الآن', icon: '✨' }, ...current])
+    setLocalProjects(current => [{ id: `project-${Date.now()}`, title: projectName.trim(), type: projectType === 'short' ? 'YouTube Shorts' : 'فيديو طويل', status: 'مسودة جديدة', progress: 0, color: 'blue', date: 'الآن', icon: '✨', script: '' }, ...current])
     setProjectName('')
     setShowCreate(false)
     setPage('projects')
@@ -91,11 +102,12 @@ function App() {
       <div className="page-content">
         {notice && <div className="notice"><Check size={17} /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="إغلاق"><X size={16} /></button></div>}
         {page === 'overview' && <Overview onCreate={() => setShowCreate(true)} onNavigate={setPage} items={localProjects} />}
-        {page === 'projects' && <Projects items={visibleProjects} filter={projectFilter} onFilterChange={setProjectFilter} onCreate={() => setShowCreate(true)} />}
+        {page === 'projects' && <Projects items={visibleProjects} filter={projectFilter} onFilterChange={setProjectFilter} onCreate={() => setShowCreate(true)} onOpen={openProject} />}
         {page === 'studio' && <Studio onCreate={() => setShowCreate(true)} />}
         {page === 'team' && <Team />}
         {page === 'analytics' && <Analytics />}
         {page === 'settings' && <Settings />}
+        {page === 'editor' && activeProject && <ProjectEditor project={activeProject} onChange={updateActiveProject} onBack={() => setPage('projects')} />}
       </div>
       <footer className="footer"><span>© 2026 TUBEMIND AI</span><span><i className="status-dot" /> كل الأنظمة الأساسية جاهزة للتهيئة</span><a href="https://www.youtube.com/" target="_blank" rel="noreferrer"><Youtube size={14} /> YouTube</a></footer>
     </main>
@@ -117,8 +129,36 @@ function Overview({ onCreate, onNavigate, items }: { onCreate: () => void; onNav
   </>
 }
 function Stat({ icon: Icon, label, value, delta, tone }: { icon: typeof Activity; label: string; value: string; delta: string; tone: string }) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><span className="stat-label">{label}</span><strong>{value}</strong><small>{delta}</small></div> }
-function ProjectRow({ project }: { project: typeof projects[number] }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
-function Projects({ items, filter, onFilterChange, onCreate }: { items: typeof projects; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void }) { return <><PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/><div className="filter-row"><button className={`filter-chip ${filter === 'all' ? 'selected' : ''}`} onClick={() => onFilterChange('all')}>الكل</button><button className={`filter-chip ${filter === 'active' ? 'selected' : ''}`} onClick={() => onFilterChange('active')}>قيد الإنتاج</button><button className={`filter-chip ${filter === 'review' ? 'selected' : ''}`} onClick={() => onFilterChange('review')}>جاهز للمراجعة</button><button className={`filter-chip ${filter === 'done' ? 'selected' : ''}`} onClick={() => onFilterChange('done')}>مكتمل</button></div><div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className={`status-tag ${p.progress === 100 ? 'done' : p.progress === 0 ? 'draft' : 'working'}`}>{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div></div></article>)}</div>{items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}</> }
+function ProjectRow({ project }: { project: ProjectItem }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
+function Projects({ items, filter, onFilterChange, onCreate, onOpen }: { items: ProjectItem[]; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void; onOpen: (project: ProjectItem) => void }) { return <><PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/><div className="filter-row"><button className={`filter-chip ${filter === 'all' ? 'selected' : ''}`} onClick={() => onFilterChange('all')}>الكل</button><button className={`filter-chip ${filter === 'active' ? 'selected' : ''}`} onClick={() => onFilterChange('active')}>قيد الإنتاج</button><button className={`filter-chip ${filter === 'review' ? 'selected' : ''}`} onClick={() => onFilterChange('review')}>جاهز للمراجعة</button><button className={`filter-chip ${filter === 'done' ? 'selected' : ''}`} onClick={() => onFilterChange('done')}>مكتمل</button></div><div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className={`status-tag ${p.progress === 100 ? 'done' : p.progress === 0 ? 'draft' : 'working'}`}>{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div><button className="open-project-button" onClick={() => onOpen(p)}>فتح مساحة المشروع <ArrowLeft size={14}/></button></div></article>)}</div>{items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}</> }
+
+function ProjectEditor({ project, onChange, onBack }: { project: ProjectItem; onChange: (patch: Partial<ProjectItem>) => void; onBack: () => void }) {
+  const words = project.script?.trim() ? project.script.trim().split(/\\s+/).length : 0
+  return <>
+    <PageHeading eyebrow="مساحة العمل الإبداعية" title={project.title} description={`محرر المشروع · ${project.type} · يتم حفظ التعديلات تلقائيًا على هذا الجهاز.`} action={<button className="secondary-button" onClick={onBack}><ArrowLeft size={15}/> العودة للمشاريع</button>} />
+    <div className="editor-layout">
+      <section className="panel editor-main">
+        <div className="panel-heading"><div><h3>سيناريو الفيديو</h3><p>اكتب وعدّل النص الأساسي قبل الانتقال للإنتاج.</p></div><span className="status-tag draft">مسودة محلية</span></div>
+        <textarea className="script-editor" value={project.script ?? ''} onChange={event => onChange({ script: event.target.value })} placeholder="ابدأ بكتابة المقدمة، ثم قسّم السيناريو إلى مشاهد وفقرات..." />
+        <div className="editor-footer"><span>{words} كلمة</span><span><Check size={14}/> يتم الحفظ تلقائيًا</span></div>
+      </section>
+      <aside className="panel editor-side">
+        <h3>بيانات المشروع</h3>
+        <label className="field-label">عنوان المشروع</label>
+        <input className="text-field" value={project.title} onChange={event => onChange({ title: event.target.value })}/>
+        <label className="field-label">وصف الفكرة</label>
+        <textarea className="description-editor" value={project.description ?? ''} onChange={event => onChange({ description: event.target.value })} placeholder="ما الفكرة الأساسية؟ ومن الجمهور المستهدف؟" />
+        <label className="field-label">مرحلة الإنتاج</label>
+        <select className="text-field" value={project.status} onChange={event => onChange({ status: event.target.value })}>
+          <option>مسودة جديدة</option><option>قيد البحث</option><option>قيد كتابة السيناريو</option><option>قيد الإنتاج</option><option>جاهز للمراجعة</option><option>اكتمل الإنتاج</option>
+        </select>
+        <div className="editor-progress"><div><span>تقدم العمل</span><b>{project.progress}%</b></div><input type="range" min="0" max="100" step="5" value={project.progress} onChange={event => onChange({ progress: Number(event.target.value) })}/></div>
+        <div className="notice info-notice"><ShieldCheck size={16}/><span>لا يوجد نشر تلقائي. قرار النشر سيظل يدويًا.</span></div>
+      </aside>
+    </div>
+  </>
+}
+
 function Studio({ onCreate }: { onCreate: () => void }) { return <><PageHeading eyebrow="مساحة الإبداع" title="استوديو الإنتاج" description="ابدأ من فكرة، ثم وجّه فريقك الذكي لإعداد عناصر الفيديو خطوة بخطوة."/><div className="studio-intro"><div className="studio-intro-icon"><WandSparkles size={27}/></div><div><h2>ما الذي تريد صنعه اليوم؟</h2><p>اختر نقطة البداية وسنجهز لك مساحة العمل المناسبة.</p></div></div><div className="studio-grid">{[{icon:Lightbulb,title:'اكتشاف فكرة',desc:'ابحث عن موضوعات وفرص محتوى تناسب قناتك.',tag:'بحث واتجاهات'},{icon:FileText,title:'كتابة سيناريو',desc:'حوّل فكرتك إلى نص منظم ومشوق للمشاهد.',tag:'كتابة إبداعية'},{icon:Image,title:'تخطيط المشاهد',desc:'أنشئ تصورًا بصريًا لكل لقطة في الفيديو.',tag:'إخراج فني'},{icon:Mic2,title:'إعداد التعليق الصوتي',desc:'جهز النص للتسجيل أو مزودات تحويل النص لصوت.',tag:'صوت'},{icon:Film,title:'تجهيز المونتاج',desc:'رتب المشاهد واللقطات والترجمة في خطة تحرير.',tag:'ما بعد الإنتاج'},{icon:Youtube,title:'تحسين YouTube',desc:'جهز العنوان والوصف والكلمات المفتاحية والصورة.',tag:'SEO'}].map((x,i)=><button className="studio-tool" key={x.title} onClick={onCreate}><div className={`tool-icon tool-${i}`}><x.icon size={21}/></div><span className="tool-tag">{x.tag}</span><h3>{x.title}</h3><p>{x.desc}</p><span className="tool-link">ابدأ الآن <ArrowLeft size={14}/></span></button>)}</div><div className="notice info-notice"><ShieldCheck size={17}/><span>هذه واجهة تأسيسية: أدوات التوليد الفعلية ستُفعّل بعد توصيل مزودات الذكاء الاصطناعي والصوت والفيديو.</span></div></> }
 function Team() { return <><PageHeading eyebrow="فريقك الإبداعي" title="فريق الذكاء الاصطناعي" description="وكلاء متخصصون يتعاونون في مراحل إنتاج المحتوى. كل دور واضح ويمكن مراجعته."/><div className="agent-summary"><div className="agent-orb"><Sparkles/></div><div><b>مدير الإنتاج الذكي</b><p>ينسق المهام ويوزع العمل على الوكلاء بالترتيب المناسب.</p></div><span className="status-tag draft">بانتظار التهيئة</span></div><div className="agent-grid">{agents.map((a,i)=><article className="agent-card" key={a.name}><div className={`agent-icon ${a.tone}`}><a.icon size={21}/></div><span className="agent-number">AGENT 0{i+1}</span><h3>{a.name}</h3><p>{a.desc}</p><div className="agent-card-foot"><span><i/> غير متصل بمزود AI</span><MoreHorizontal size={17}/></div></article>)}</div><div className="notice info-notice"><ShieldCheck size={17}/><span>لن يتم تشغيل وكلاء بخدمات خارجية أو استهلاك أي رصيد مدفوع قبل موافقتك وتحديد المزود.</span></div></> }
 function Analytics() { return <><PageHeading eyebrow="أداء قناتك" title="التحليلات" description="لوحة متابعة أداء المحتوى والقنوات المتصلة."/><div className="connect-card"><div className="connect-logo"><Youtube size={28}/></div><div><h2>اربط قناتك على YouTube</h2><p>بعد الربط، ستتمكن من متابعة المشاهدات ووقت المشاهدة ونمو المشتركين.</p></div><button className="secondary-button" onClick={()=>alert('تكامل YouTube OAuth سيتم تنفيذه في مرحلة ربط القنوات.')}>إعداد الربط <ArrowLeft size={15}/></button></div><div className="stats-grid analytics-stats"><Stat icon={Play} label="المشاهدات" value="—" delta="بانتظار ربط القناة" tone="blue"/><Stat icon={Clock3} label="وقت المشاهدة" value="—" delta="بانتظار ربط القناة" tone="violet"/><Stat icon={Activity} label="المشتركون" value="—" delta="بانتظار ربط القناة" tone="green"/><Stat icon={BarChart3} label="متوسط التفاعل" value="—" delta="بانتظار ربط القناة" tone="orange"/></div></> }
