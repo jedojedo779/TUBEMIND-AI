@@ -19,7 +19,7 @@ function json(res, status, payload, origin) {
       'access-control-allow-headers': 'Content-Type',
     } : {}),
   })
-  res.end(JSON.stringify(payload))
+  res.end(status === 204 ? undefined : JSON.stringify(payload))
 }
 
 export function createServer({ allowedOrigins = ['http://localhost:5173'], clock = () => Date.now() } = {}) {
