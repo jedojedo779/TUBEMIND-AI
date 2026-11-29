@@ -28,7 +28,7 @@ async function handleAuth(req, res, corsOrigin) {
   if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) {
     return json(res, 503, {
       error: { code: 'AUTH_NOT_CONFIGURED', message: 'Authentication is unavailable until the server secret is configured.' },
-    })
+    }, corsOrigin)
   }
 
   try {
@@ -37,7 +37,7 @@ async function handleAuth(req, res, corsOrigin) {
     for await (const chunk of req) {
       size += chunk.length
       if (size > MAX_AUTH_BODY_BYTES) {
-        return json(res, 413, { error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' } })
+        return json(res, 413, { error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.' } }, corsOrigin)
       }
       chunks.push(chunk)
     }
@@ -62,6 +62,7 @@ async function handleAuth(req, res, corsOrigin) {
     const response = await getAuth().handler(request)
     const responseHeaders = {
       ...Object.fromEntries(response.headers),
+      ...(corsOrigin ? { 'access-control-allow-origin': corsOrigin, 'access-control-allow-credentials': 'true', vary: 'Origin' } : {}),
       ...(corsOrigin ? {
         'access-control-allow-origin': corsOrigin,
         'access-control-allow-credentials': 'true',
@@ -73,7 +74,7 @@ async function handleAuth(req, res, corsOrigin) {
     res.writeHead(response.status, responseHeaders)
     res.end(Buffer.from(await response.arrayBuffer()))
   } catch {
-    json(res, 500, { error: { code: 'AUTH_REQUEST_FAILED', message: 'The authentication request could not be completed.' } })
+    json(res, 500, { error: { code: 'AUTH_REQUEST_FAILED', message: 'The authentication request could not be completed.' } }, corsOrigin)
   }
 }
 
