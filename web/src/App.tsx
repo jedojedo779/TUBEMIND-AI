@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity, ArrowLeft, AudioLines, BarChart3, Download,
   Bell, BookOpen, Check, ChevronDown, CircleHelp, Clapperboard, Clock3,
@@ -164,7 +164,7 @@ function Overview({ onCreate, onNavigate, items }: { onCreate: () => void; onNav
 function Stat({ icon: Icon, label, value, delta, tone }: { icon: typeof Activity; label: string; value: string; delta: string; tone: string }) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><span className="stat-label">{label}</span><strong>{value}</strong><small>{delta}</small></div> }
 function ProjectRow({ project }: { project: ProjectItem }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
 function Projects({ items, allItems, filter, onFilterChange, onCreate, onOpen, onImport }: { items: ProjectItem[]; allItems: ProjectItem[]; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void; onOpen: (project: ProjectItem) => void; onImport: (projects: ProjectItem[]) => void }) {
-  const fileInput = React.useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   function exportBackup() {
     const payload = { format: 'tubemind-ai-projects', version: 1, exportedAt: new Date().toISOString(), projects: allItems }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
