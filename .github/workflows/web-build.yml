@@ -24,6 +24,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Test API
+        run: npm run test:api
       - name: Typecheck
         run: npm run typecheck
       - name: Build
