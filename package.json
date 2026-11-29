@@ -13,6 +13,10 @@
     "test:api": "node --test server/test/*.test.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "better-auth": "1.7.29",
+    "better-sqlite3": "13.2.0"
   }
 }

@@ -17,7 +17,7 @@ test('health endpoint returns service status without secrets', async () => {
   await withServer(async base => {
     const response = await fetch(`${base}/api/health`)
     assert.equal(response.status, 200)
-    assert.deepEqual(await response.json(), { status: 'ok', service: 'tubemind-api', version: '0.1.0' })
+    assert.deepEqual(await response.json(), { status: 'ok', service: 'tubemind-api', version: '0.2.0' })
     assert.equal(response.headers.get('cache-control'), 'no-store')
   })
 })
@@ -51,11 +51,25 @@ test('does not allow unsupported methods or unknown routes', async () => {
   })
 })
 
+test('authentication routes stay closed until a strong server secret is configured', async () => {
+  const previous = process.env.AUTH_SECRET
+  delete process.env.AUTH_SECRET
+  try {
+    await withServer(async base => {
+      const response = await fetch(`${base}/api/auth/sign-in/email`, { method: 'POST' })
+      assert.equal(response.status, 503)
+      assert.equal((await response.json()).error.code, 'AUTH_NOT_CONFIGURED')
+    })
+  } finally {
+    if (previous === undefined) delete process.env.AUTH_SECRET
+    else process.env.AUTH_SECRET = previous
+  }
+})
+
 test('applies a per-client request limit', async () => {
-  let now = 10_000
   await withServer(async base => {
     let last
     for (let index = 0; index < 91; index += 1) last = await fetch(`${base}/api/health`)
     assert.equal(last.status, 429)
-  }, { clock: () => now })
+  }, { clock: () => 10_000 })
 })
