@@ -214,8 +214,25 @@ function Projects({ items, allItems, filter, onFilterChange, onCreate, onOpen, o
 
 function ProjectEditor({ project, onChange, onBack, onDelete }: { project: ProjectItem; onChange: (patch: Partial<ProjectItem>) => void; onBack: () => void; onDelete: () => void }) {
   const words = project.script?.trim() ? project.script.trim().split(/\\s+/).length : 0
+  function downloadScript() {
+    const blob = new Blob([project.script ?? ''], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${(project.title || 'tubemind-script').replace(/[^\\p{L}\\p{N}-]+/gu, '-').slice(0, 60)}.txt`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  async function copyScript() {
+    try {
+      await navigator.clipboard.writeText(project.script ?? '')
+      window.alert('تم نسخ السيناريو.')
+    } catch {
+      window.alert('تعذر النسخ من المتصفح. استخدم زر تنزيل السيناريو بدلًا من ذلك.')
+    }
+  }
   return <>
-    <PageHeading eyebrow="مساحة العمل الإبداعية" title={project.title} description={`محرر المشروع · ${project.type} · يتم حفظ التعديلات تلقائيًا على هذا الجهاز.`} action={<div className="editor-actions"><button className="danger-button" onClick={onDelete}>حذف المشروع</button><button className="secondary-button" onClick={onBack}><ArrowLeft size={15}/> العودة للمشاريع</button></div>} />
+    <PageHeading eyebrow="مساحة العمل الإبداعية" title={project.title} description={`محرر المشروع · ${project.type} · يتم حفظ التعديلات تلقائيًا على هذا الجهاز.`} action={<div className="editor-actions"><button className="secondary-button" onClick={copyScript} disabled={!project.script?.trim()}><Copy size={14}/> نسخ السيناريو</button><button className="secondary-button" onClick={downloadScript} disabled={!project.script?.trim()}><Download size={14}/> تنزيل TXT</button><button className="danger-button" onClick={onDelete}>حذف المشروع</button><button className="secondary-button" onClick={onBack}><ArrowLeft size={15}/> العودة للمشاريع</button></div>} />
     <div className="editor-layout">
       <section className="panel editor-main">
         <div className="panel-heading"><div><h3>سيناريو الفيديو</h3><p>اكتب وعدّل النص الأساسي قبل الانتقال للإنتاج.</p></div><button className="text-button" onClick={() => onChange({ script: project.script?.trim() ? project.script : 'المقدمة\\n[افتتاحية تشد الانتباه]\\n\\nالمشهد الأول\\n[الفكرة والمعلومة الرئيسية]\\n\\nالمشهد الثاني\\n[التفاصيل والأمثلة]\\n\\nالخاتمة\\n[ملخص ودعوة للتفاعل]' })}>إضافة هيكل سيناريو</button></div>
