@@ -5,3 +5,28 @@
 @media(max-width:800px){.editor-layout{grid-template-columns:1fr}.script-editor{min-height:340px}}
 
 .editor-actions{display:flex;align-items:center;gap:8px}.danger-button{border:1px solid #8a4853;background:#452831;color:#ffb2bd;border-radius:8px;padding:9px 12px;font-size:10px}.danger-button:hover{background:#5a303a}@media(max-width:520px){.editor-actions{width:100%;flex-wrap:wrap}.editor-actions button{flex:1}}
+
+
+/* Project backup and restore controls */
+.project-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 18px 0 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--border, rgba(255,255,255,.08));
+  border-radius: 14px;
+  background: var(--panel, rgba(255,255,255,.025));
+}
+.backup-copy { display: grid; gap: 5px; }
+.backup-copy b { font-size: 13px; }
+.backup-copy span { color: var(--muted, #9aa4b2); font-size: 12px; }
+.backup-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.backup-actions .secondary-button { white-space: nowrap; }
+@media (max-width: 620px) {
+  .project-tools { align-items: stretch; }
+  .backup-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .backup-actions .secondary-button { justify-content: center; padding-inline: 9px; }
+}
