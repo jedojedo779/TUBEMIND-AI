@@ -84,7 +84,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const server = createServer({ allowedOrigins })
   server.listen(port, host, () => {
-    process.stdout.write(`TUBEMIND API listening on ${host}:${port}\\n`)
+    process.stdout.write(`TUBEMIND API listening on ${host}:${port}\n`)
   })
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => server.close(() => process.exit(0)))
