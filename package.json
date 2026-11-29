@@ -1,0 +1,22 @@
+{
+  "name": "tubemind-ai",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @tubemind/web",
+    "build": "npm run build --workspace @tubemind/web",
+    "typecheck": "npm run typecheck --workspace @tubemind/web",
+    "dev:api": "node server/index.mjs",
+    "test:api": "node --test server/test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "better-auth": "1.7.29",
+    "better-sqlite3": "13.2.0"
+  }
+}
