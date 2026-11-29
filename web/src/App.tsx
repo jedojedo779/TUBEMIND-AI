@@ -1,17 +1,40 @@
 import { useEffect, useState } from 'react'
 import {
-  Activity, ArrowLeft, AudioLines, BarChart3,
+  Activity, ArrowLeft, AudioLines, BarChart3, Download,
   Bell, BookOpen, Check, ChevronDown, CircleHelp, Clapperboard, Clock3,
   Command, Compass, FileText, Film, FolderKanban, Gauge, Globe2, Image,
   LayoutDashboard, Lightbulb, Menu, Mic2, MoreHorizontal,
   Play, Plus, Search, Settings2, ShieldCheck, Sparkles, Subtitles,
-  WandSparkles, X, Youtube, Zap,
+  WandSparkles, Upload, X, Youtube, Zap,
 } from 'lucide-react'
 
 type Page = 'overview' | 'projects' | 'studio' | 'team' | 'analytics' | 'settings' | 'editor'
 type ProjectFilter = 'all' | 'active' | 'review' | 'done'
 type ProjectItem = { id: string; title: string; type: string; status: string; progress: number; color: string; date: string; icon: string; script?: string; description?: string }
 const PROJECTS_STORAGE_KEY = 'tubemind-ai.projects.v1'
+function isProjectItem(value: unknown): value is ProjectItem {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Record<string, unknown>
+  return typeof item.id === 'string' && typeof item.title === 'string'
+    && typeof item.type === 'string' && typeof item.status === 'string'
+    && typeof item.progress === 'number' && Number.isFinite(item.progress)
+    && item.progress >= 0 && item.progress <= 100
+    && typeof item.color === 'string' && typeof item.date === 'string'
+    && typeof item.icon === 'string'
+    && (item.script === undefined || typeof item.script === 'string')
+    && (item.description === undefined || typeof item.description === 'string')
+}
+function loadProjects(): ProjectItem[] {
+  try {
+    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY)
+    if (!raw) return projects
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return projects
+    return parsed.filter(isProjectItem)
+  } catch {
+    return projects
+  }
+}
 const navItems: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'overview', label: 'الرئيسية', icon: LayoutDashboard },
   { id: 'projects', label: 'مشاريعي', icon: FolderKanban },
@@ -41,14 +64,7 @@ function App() {
   const [projectType, setProjectType] = useState('long')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
-  const [localProjects, setLocalProjects] = useState(() => {
-    try {
-      const saved = localStorage.getItem(PROJECTS_STORAGE_KEY)
-      return saved ? JSON.parse(saved) as ProjectItem[] : projects
-    } catch {
-      return projects
-    }
-  })
+  const [localProjects, setLocalProjects] = useState<ProjectItem[]>(loadProjects)
   const [projectFilter, setProjectFilter] = useState<ProjectFilter>('all')
   useEffect(() => {
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(localProjects))
@@ -78,6 +94,15 @@ function App() {
   function updateActiveProject(patch: Partial<ProjectItem>) {
     if (!activeProjectId) return
     setLocalProjects(current => current.map(project => project.id === activeProjectId ? { ...project, ...patch, date: 'الآن' } : project))
+  }
+
+  function importProjects(incoming: ProjectItem[]) {
+    setLocalProjects(current => {
+      const existingIds = new Set(current.map(project => project.id))
+      const fresh = incoming.filter(project => !existingIds.has(project.id))
+      return [...fresh, ...current]
+    })
+    setNotice('تم استيراد المشاريع الجديدة. تم تجاهل أي معرّفات موجودة بالفعل.')
   }
 
   function createProject() {
@@ -110,7 +135,7 @@ function App() {
       <div className="page-content">
         {notice && <div className="notice"><Check size={17} /><span>{notice}</span><button onClick={() => setNotice('')} aria-label="إغلاق"><X size={16} /></button></div>}
         {page === 'overview' && <Overview onCreate={() => setShowCreate(true)} onNavigate={setPage} items={localProjects} />}
-        {page === 'projects' && <Projects items={visibleProjects} filter={projectFilter} onFilterChange={setProjectFilter} onCreate={() => setShowCreate(true)} onOpen={openProject} />}
+        {page === 'projects' && <Projects items={visibleProjects} allItems={localProjects} filter={projectFilter} onFilterChange={setProjectFilter} onCreate={() => setShowCreate(true)} onOpen={openProject} onImport={importProjects} />}
         {page === 'studio' && <Studio onCreate={() => setShowCreate(true)} />}
         {page === 'team' && <Team />}
         {page === 'analytics' && <Analytics />}
@@ -138,7 +163,50 @@ function Overview({ onCreate, onNavigate, items }: { onCreate: () => void; onNav
 }
 function Stat({ icon: Icon, label, value, delta, tone }: { icon: typeof Activity; label: string; value: string; delta: string; tone: string }) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><span className="stat-label">{label}</span><strong>{value}</strong><small>{delta}</small></div> }
 function ProjectRow({ project }: { project: ProjectItem }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
-function Projects({ items, filter, onFilterChange, onCreate, onOpen }: { items: ProjectItem[]; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void; onOpen: (project: ProjectItem) => void }) { return <><PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/><div className="filter-row"><button className={`filter-chip ${filter === 'all' ? 'selected' : ''}`} onClick={() => onFilterChange('all')}>الكل</button><button className={`filter-chip ${filter === 'active' ? 'selected' : ''}`} onClick={() => onFilterChange('active')}>قيد الإنتاج</button><button className={`filter-chip ${filter === 'review' ? 'selected' : ''}`} onClick={() => onFilterChange('review')}>جاهز للمراجعة</button><button className={`filter-chip ${filter === 'done' ? 'selected' : ''}`} onClick={() => onFilterChange('done')}>مكتمل</button></div><div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className={`status-tag ${p.progress === 100 ? 'done' : p.progress === 0 ? 'draft' : 'working'}`}>{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div><button className="open-project-button" onClick={() => onOpen(p)}>فتح مساحة المشروع <ArrowLeft size={14}/></button></div></article>)}</div>{items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}</> }
+function Projects({ items, allItems, filter, onFilterChange, onCreate, onOpen, onImport }: { items: ProjectItem[]; allItems: ProjectItem[]; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void; onOpen: (project: ProjectItem) => void; onImport: (projects: ProjectItem[]) => void }) {
+  const fileInput = React.useRef<HTMLInputElement>(null)
+  function exportBackup() {
+    const payload = { format: 'tubemind-ai-projects', version: 1, exportedAt: new Date().toISOString(), projects: allItems }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `tubemind-ai-backup-${new Date().toISOString().slice(0, 10)}.json`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  async function importBackup(file?: File) {
+    if (!file) return
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const list = Array.isArray(parsed) ? parsed
+        : parsed && typeof parsed === 'object' && 'format' in parsed && (parsed as { format?: unknown }).format === 'tubemind-ai-projects'
+          && 'projects' in parsed ? (parsed as { projects: unknown }).projects : null
+      if (!Array.isArray(list)) throw new Error('invalid')
+      const valid = list.filter(isProjectItem)
+      if (valid.length === 0) throw new Error('empty')
+      onImport(valid)
+    } catch {
+      window.alert('ملف النسخة الاحتياطية غير صالح أو لا يحتوي على مشاريع متوافقة.')
+    } finally {
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+  return <>
+    <PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/>
+    <div className="project-tools">
+      <div className="backup-copy"><b>نسخة احتياطية محلية</b><span>صدّر مشاريعك أو استورد نسخة سابقة على هذا الجهاز.</span></div>
+      <div className="backup-actions">
+        <button className="secondary-button" onClick={exportBackup} disabled={allItems.length === 0}><Download size={15}/> تصدير JSON</button>
+        <button className="secondary-button" onClick={() => fileInput.current?.click()}><Upload size={15}/> استيراد نسخة</button>
+        <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={event => void importBackup(event.target.files?.[0])}/>
+      </div>
+    </div>
+    <div className="filter-row"><button className={`filter-chip ${filter === 'all' ? 'selected' : ''}`} onClick={() => onFilterChange('all')}>الكل</button><button className={`filter-chip ${filter === 'active' ? 'selected' : ''}`} onClick={() => onFilterChange('active')}>قيد الإنتاج</button><button className={`filter-chip ${filter === 'review' ? 'selected' : ''}`} onClick={() => onFilterChange('review')}>جاهز للمراجعة</button><button className={`filter-chip ${filter === 'done' ? 'selected' : ''}`} onClick={() => onFilterChange('done')}>مكتمل</button></div>
+    <div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.id || p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className={`status-tag ${p.progress === 100 ? 'done' : p.progress === 0 ? 'draft' : 'working'}`}>{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div><button className="open-project-button" onClick={() => onOpen(p)}>فتح مساحة المشروع <ArrowLeft size={14}/></button></div></article>)}</div>
+    {items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}
+  </>
+}
 
 function ProjectEditor({ project, onChange, onBack, onDelete }: { project: ProjectItem; onChange: (patch: Partial<ProjectItem>) => void; onBack: () => void; onDelete: () => void }) {
   const words = project.script?.trim() ? project.script.trim().split(/\\s+/).length : 0
