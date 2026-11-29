@@ -41,7 +41,9 @@ npm run build
 
 - Responsive Arabic RTL web workspace and navigation.
 - Project creation, search, and status filters.
-- Project list persistence in the current browser using local storage (not cloud sync).
+- Editable project workspace with a script editor, outline template, description, status, and progress controls.
+- Automatic local-browser persistence for project data and scripts (not cloud sync).
+- Local project deletion with confirmation.
 - Existing Android downloader source remains intact under `app/`.
 - GitHub Actions validates TypeScript and production builds.
 
