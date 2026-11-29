@@ -67,6 +67,14 @@ function App() {
     setActiveProjectId(project.id)
     setPage('editor')
   }
+  function deleteActiveProject() {
+    if (!activeProjectId) return
+    if (!window.confirm('هل تريد حذف هذا المشروع من مساحة العمل على هذا الجهاز؟')) return
+    setLocalProjects(current => current.filter(project => project.id !== activeProjectId))
+    setActiveProjectId(null)
+    setPage('projects')
+    setNotice('تم حذف المشروع من مساحة العمل المحلية.')
+  }
   function updateActiveProject(patch: Partial<ProjectItem>) {
     if (!activeProjectId) return
     setLocalProjects(current => current.map(project => project.id === activeProjectId ? { ...project, ...patch, date: 'الآن' } : project))
@@ -107,7 +115,7 @@ function App() {
         {page === 'team' && <Team />}
         {page === 'analytics' && <Analytics />}
         {page === 'settings' && <Settings />}
-        {page === 'editor' && activeProject && <ProjectEditor project={activeProject} onChange={updateActiveProject} onBack={() => setPage('projects')} />}
+        {page === 'editor' && activeProject && <ProjectEditor project={activeProject} onChange={updateActiveProject} onBack={() => setPage('projects')} onDelete={deleteActiveProject} />}
       </div>
       <footer className="footer"><span>© 2026 TUBEMIND AI</span><span><i className="status-dot" /> كل الأنظمة الأساسية جاهزة للتهيئة</span><a href="https://www.youtube.com/" target="_blank" rel="noreferrer"><Youtube size={14} /> YouTube</a></footer>
     </main>
@@ -132,13 +140,13 @@ function Stat({ icon: Icon, label, value, delta, tone }: { icon: typeof Activity
 function ProjectRow({ project }: { project: ProjectItem }) { return <div className="project-row"><div className={`project-thumb ${project.color}`}>{project.icon}</div><div className="project-info"><b>{project.title}</b><span>{project.type} <i>•</i> {project.date}</span><div className="progress-track"><div style={{width:`${project.progress}%`}} /></div></div><div className="project-status"><span className={`status-tag ${project.progress===100?'done':project.progress===0?'draft':'working'}`}>{project.status}</span><small>{project.progress}%</small></div><button className="icon-button row-more" aria-label="خيارات المشروع"><MoreHorizontal size={18}/></button></div> }
 function Projects({ items, filter, onFilterChange, onCreate, onOpen }: { items: ProjectItem[]; filter: ProjectFilter; onFilterChange: (filter: ProjectFilter) => void; onCreate: () => void; onOpen: (project: ProjectItem) => void }) { return <><PageHeading eyebrow="مكتبة أعمالك" title="مشاريع المحتوى" description="كل أفكارك وفيديوهاتك في مكان واحد، من المسودة إلى النشر." action={<button className="primary-button" onClick={onCreate}><Plus size={17}/> مشروع جديد</button>}/><div className="filter-row"><button className={`filter-chip ${filter === 'all' ? 'selected' : ''}`} onClick={() => onFilterChange('all')}>الكل</button><button className={`filter-chip ${filter === 'active' ? 'selected' : ''}`} onClick={() => onFilterChange('active')}>قيد الإنتاج</button><button className={`filter-chip ${filter === 'review' ? 'selected' : ''}`} onClick={() => onFilterChange('review')}>جاهز للمراجعة</button><button className={`filter-chip ${filter === 'done' ? 'selected' : ''}`} onClick={() => onFilterChange('done')}>مكتمل</button></div><div className="project-cards">{items.map((p,i)=><article className="project-card" key={p.title+i}><div className={`project-card-art ${p.color}`}><span>{p.icon}</span><small>{p.type}</small></div><div className="project-card-body"><span className={`status-tag ${p.progress === 100 ? 'done' : p.progress === 0 ? 'draft' : 'working'}`}>{p.status}</span><h3>{p.title}</h3><p>آخر تحديث: {p.date}</p><div className="progress-track"><div style={{width:`${p.progress}%`}}/></div><div className="card-progress"><span>تقدم الإنتاج</span><b>{p.progress}%</b></div><button className="open-project-button" onClick={() => onOpen(p)}>فتح مساحة المشروع <ArrowLeft size={14}/></button></div></article>)}</div>{items.length===0&&<div className="empty-state"><FolderKanban/><h3>لا توجد مشاريع مطابقة</h3><p>جرّب كلمة بحث أخرى أو أنشئ مشروعًا جديدًا.</p></div>}</> }
 
-function ProjectEditor({ project, onChange, onBack }: { project: ProjectItem; onChange: (patch: Partial<ProjectItem>) => void; onBack: () => void }) {
+function ProjectEditor({ project, onChange, onBack, onDelete }: { project: ProjectItem; onChange: (patch: Partial<ProjectItem>) => void; onBack: () => void; onDelete: () => void }) {
   const words = project.script?.trim() ? project.script.trim().split(/\\s+/).length : 0
   return <>
-    <PageHeading eyebrow="مساحة العمل الإبداعية" title={project.title} description={`محرر المشروع · ${project.type} · يتم حفظ التعديلات تلقائيًا على هذا الجهاز.`} action={<button className="secondary-button" onClick={onBack}><ArrowLeft size={15}/> العودة للمشاريع</button>} />
+    <PageHeading eyebrow="مساحة العمل الإبداعية" title={project.title} description={`محرر المشروع · ${project.type} · يتم حفظ التعديلات تلقائيًا على هذا الجهاز.`} action={<div className="editor-actions"><button className="danger-button" onClick={onDelete}>حذف المشروع</button><button className="secondary-button" onClick={onBack}><ArrowLeft size={15}/> العودة للمشاريع</button></div>} />
     <div className="editor-layout">
       <section className="panel editor-main">
-        <div className="panel-heading"><div><h3>سيناريو الفيديو</h3><p>اكتب وعدّل النص الأساسي قبل الانتقال للإنتاج.</p></div><span className="status-tag draft">مسودة محلية</span></div>
+        <div className="panel-heading"><div><h3>سيناريو الفيديو</h3><p>اكتب وعدّل النص الأساسي قبل الانتقال للإنتاج.</p></div><button className="text-button" onClick={() => onChange({ script: project.script?.trim() ? project.script : 'المقدمة\\n[افتتاحية تشد الانتباه]\\n\\nالمشهد الأول\\n[الفكرة والمعلومة الرئيسية]\\n\\nالمشهد الثاني\\n[التفاصيل والأمثلة]\\n\\nالخاتمة\\n[ملخص ودعوة للتفاعل]' })}>إضافة هيكل سيناريو</button></div>
         <textarea className="script-editor" value={project.script ?? ''} onChange={event => onChange({ script: event.target.value })} placeholder="ابدأ بكتابة المقدمة، ثم قسّم السيناريو إلى مشاهد وفقرات..." />
         <div className="editor-footer"><span>{words} كلمة</span><span><Check size={14}/> يتم الحفظ تلقائيًا</span></div>
       </section>
