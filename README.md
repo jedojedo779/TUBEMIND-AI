@@ -37,6 +37,19 @@ npm run build
 - Provider integrations will be configurable; the initial workspace must remain usable without API credentials.
 - Secrets belong in environment variables or a secure secrets manager, never in committed source files.
 
-## Status
+## Current implementation status
 
-The web workspace currently contains an interactive UI foundation with local demo data. AI generation, persistence, authentication, media rendering, YouTube OAuth, and analytics integrations are not yet implemented.
+- Responsive Arabic RTL web workspace and navigation.
+- Project creation, search, and status filters.
+- Project list persistence in the current browser using local storage (not cloud sync).
+- Existing Android downloader source remains intact under `app/`.
+- GitHub Actions validates TypeScript and production builds.
+
+## Not implemented yet
+
+- Server-side database persistence and user accounts.
+- Real AI research, script generation, image/video generation, or text-to-speech.
+- Media rendering/export pipeline.
+- YouTube OAuth, uploads, and analytics API integration.
+
+The project dashboard includes clearly illustrative sample projects until a real backend is connected. No external AI provider or paid service is activated. Publishing remains a manual, owner-approved step.
