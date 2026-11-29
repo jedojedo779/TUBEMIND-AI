@@ -2,10 +2,15 @@
   "name": "tubemind-ai",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["web"],
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace @tubemind/web",
     "build": "npm run build --workspace @tubemind/web",
     "typecheck": "npm run typecheck --workspace @tubemind/web"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
