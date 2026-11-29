@@ -18,12 +18,13 @@ function json(res, status, payload, origin) {
       'vary': 'Origin',
       'access-control-allow-methods': 'GET, POST, OPTIONS',
       'access-control-allow-headers': 'Content-Type, Authorization',
+      'access-control-allow-credentials': 'true',
     } : {}),
   })
   res.end(status === 204 ? undefined : JSON.stringify(payload))
 }
 
-async function handleAuth(req, res) {
+async function handleAuth(req, res, corsOrigin) {
   if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) {
     return json(res, 503, {
       error: { code: 'AUTH_NOT_CONFIGURED', message: 'Authentication is unavailable until the server secret is configured.' },
@@ -59,7 +60,14 @@ async function handleAuth(req, res) {
 
     const { getAuth } = await import('./auth.mjs')
     const response = await getAuth().handler(request)
-    const responseHeaders = Object.fromEntries(response.headers)
+    const responseHeaders = {
+      ...Object.fromEntries(response.headers),
+      ...(corsOrigin ? {
+        'access-control-allow-origin': corsOrigin,
+        'access-control-allow-credentials': 'true',
+        vary: 'Origin',
+      } : {}),
+    }
     const cookies = response.headers.getSetCookie?.() ?? []
     if (cookies.length) responseHeaders['set-cookie'] = cookies
     res.writeHead(response.status, responseHeaders)
@@ -108,7 +116,7 @@ export function createServer({ allowedOrigins = ['http://localhost:5173'], clock
     }
 
     const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
-    if (pathname.startsWith('/api/auth/')) return handleAuth(req, res)
+    if (pathname.startsWith('/api/auth/')) return handleAuth(req, res, corsOrigin)
     if (req.method === 'GET' && pathname === '/api/health') {
       return json(res, 200, { status: 'ok', service: 'tubemind-api', version: '0.2.0' }, corsOrigin)
     }
