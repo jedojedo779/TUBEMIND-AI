@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Activity, ArrowLeft, AudioLines, BarChart3, Download,
   Bell, BookOpen, Check, ChevronDown, CircleHelp, Clapperboard, Clock3,
-  Command, Compass, FileText, Film, FolderKanban, Gauge, Globe2, Image,
+  Command, Compass, Copy, FileText, Film, FolderKanban, Gauge, Globe2, Image,
   LayoutDashboard, Lightbulb, Menu, Mic2, MoreHorizontal,
   Play, Plus, Search, Settings2, ShieldCheck, Sparkles, Subtitles,
   WandSparkles, Upload, X, Youtube, Zap,
