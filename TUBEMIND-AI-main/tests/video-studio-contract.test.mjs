@@ -48,7 +48,8 @@ test("the UI clearly discloses output and quality limitations", () => {
 });
 
 test("embedded browser JavaScript parses successfully", () => {
-  const match = freeModule.match(/<script>([\\s\\S]*?)<\\/script>/);
-  assert.ok(match, "browser script block exists");
-  assert.doesNotThrow(() => new Script(match[1]));
+  const start = freeModule.indexOf("<script>") + "<script>".length;
+  const end = freeModule.indexOf("</script>", start);
+  assert.ok(start >= "<script>".length && end > start, "browser script block exists");
+  assert.doesNotThrow(() => new Script(freeModule.slice(start, end)));
 });
