@@ -102,7 +102,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   const result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true})});
   if(!result.request_id)fail("مزود الفيديو لم يُرجع رقم المهمة.");
   let transcriptionId=null;
-  if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"})});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);}
+  if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"})});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
   await pool.query("UPDATE video_transform_jobs SET fal_request_id=$2,transcription_request_id=$3,status='processing',updated_at=now() WHERE id=$1",[id,result.request_id,transcriptionId]);
   return {ok:true,id,status:"processing",provider:"fal.ai",model:"Kling 4.0 Video-to-Video Edit",transcription_status:q.mode==="off"?"disabled":transcriptionId?"queued":"unavailable"};
  }
@@ -141,7 +141,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
    }else if(st.status==="FAILED"||st.status==="CANCELLED")await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(st.error||st.status).slice(0,500)})]);
   }catch(e){console.error("STUDIO_SUBTITLE_POLL",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
   r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);j=r.rows[0];
-  const ready=j.subtitle_mode==="off"||!!j.transcript_json,complete=!!j.output_object_key&&ready;
+  let subtitleError=false;try{subtitleError=!!JSON.parse(j.error_json||"{}").subtitle_error}catch{}const ready=j.subtitle_mode==="off"||!!j.transcript_json||subtitleError,complete=!!j.output_object_key&&ready;
   if(complete&&j.status!=="completed")await pool.query("UPDATE video_transform_jobs SET status='completed',updated_at=now() WHERE id=$1",[id]);
   r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);j=r.rows[0];
   const outputUrl=j.output_object_key?await getSignedUrl(mediaS3(),new GetObjectCommand({Bucket:"tubemind-media",Key:j.output_object_key}),{expiresIn:900}):null;
