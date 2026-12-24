@@ -289,7 +289,7 @@ async function runAutomaticSubtitles(){
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
  $("recognizedText").value="";$("generatedText").value="";
  try{
-  previewStatus("المرحلة 1/4: جارٍ استخراج الصوت من الفيديو…");await yieldToUI();
+  previewStatus("المرحلة 1/4: جارٍ استخراج الصوت من الفيديو…");
   const audio=await extractMono16k(),seconds=audio.length/16000;
   previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). جارٍ تحميل نموذج فهم الصوت…");await yieldToUI();
   const tr=await loadSpeechModel();
