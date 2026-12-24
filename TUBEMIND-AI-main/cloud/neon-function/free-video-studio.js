@@ -191,58 +191,86 @@ async function loadTranslationModel(tr){
  previewStatus("اكتمل تحميل نموذج الترجمة. جارٍ ترجمة المقاطع…");await yieldToUI();
 }
 async function extractMono16k(){
- previewStatus("جارٍ تحميل قارئ ملفات الفيديو…");
- if(!window.__tubemindMediaReader){
-  window.__tubemindMediaReader=import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
+ previewStatus("جارٍ استخراج الصوت باستخدام قارئ المتصفح الأصلي…");
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(AudioCtx){
+  let audioEl=null,ctx=null,source=null,processor=null,gain=null,url=null,timer=null;
+  try{
+   ctx=new AudioCtx();audioEl=new Audio();audioEl.preload="auto";
+   url=URL.createObjectURL(file);audioEl.src=url;
+   source=ctx.createMediaElementSource(audioEl);
+   processor=ctx.createScriptProcessor(4096,2,1);
+   gain=ctx.createGain();gain.gain.value=0;
+   const blocks=[];let total=0;
+   processor.onaudioprocess=e=>{
+    const input=e.inputBuffer,n=input.length,channels=input.numberOfChannels;
+    const block=new Float32Array(n),left=input.getChannelData(0),right=channels>1?input.getChannelData(1):left;
+    for(let i=0;i<n;i++)block[i]=(left[i]+right[i])*0.5;
+    blocks.push(block);total+=n;
+   };
+   source.connect(processor);processor.connect(gain);gain.connect(ctx.destination);
+   const ended=new Promise((resolve,reject)=>{
+    audioEl.onended=resolve;
+    audioEl.onerror=()=>reject(new Error("المتصفح لم يستطع فك ترميز مسار الصوت."));
+    timer=setTimeout(()=>reject(new Error("انتهت مهلة قراءة الصوت من المتصفح.")),Math.max(60000,(Number(audioEl.duration)||60)*3000));
+   });
+   const playPromise=audioEl.play();await ctx.resume();await playPromise;
+   previewStatus("المتصفح يفك صوت الفيديو مباشرة…");await ended;
+   if(timer)clearTimeout(timer);
+   if(!total)throw new Error("المتصفح لم يُرجع أي عينات صوتية.");
+   const raw=new Float32Array(total);let offset=0;
+   for(const block of blocks){raw.set(block,offset);offset+=block.length;}
+   const outLength=Math.floor(raw.length*16000/ctx.sampleRate),output=new Float32Array(outLength);
+   for(let i=0;i<outLength;i++){
+    const pos=i*ctx.sampleRate/16000,left=Math.floor(pos),frac=pos-left;
+    const a=raw[Math.min(left,raw.length-1)]||0,b=raw[Math.min(left+1,raw.length-1)]||0;
+    output[i]=a+(b-a)*frac;
+   }
+   let peak=0;for(let i=0;i<output.length;i++)peak=Math.max(peak,Math.abs(output[i]));
+   if(!peak)throw new Error("تم فك الفيديو لكن الصوت المستخرج صامت.");
+   previewStatus("تم استخراج الصوت بنجاح من خلال قارئ المتصفح الأصلي.");return output;
+  }catch(nativeError){console.warn("Native audio extraction failed; trying Mediabunny fallback:",nativeError);previewStatus("تعذر المسار الأول لاستخراج الصوت؛ جارٍ استخدام قارئ احتياطي…");}
+  finally{
+   if(timer)clearTimeout(timer);
+   try{if(processor)processor.disconnect();if(source)source.disconnect();if(gain)gain.disconnect();}catch(e){}
+   if(audioEl){audioEl.pause();audioEl.removeAttribute("src");audioEl.load();}
+   if(url)URL.revokeObjectURL(url);
+   if(ctx&&ctx.state!=="closed")try{await ctx.close();}catch(e){}
+  }
  }
+ previewStatus("جارٍ تحميل قارئ ملفات الفيديو الاحتياطي…");
+ if(!window.__tubemindMediaReader)window.__tubemindMediaReader=import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
  const media=await window.__tubemindMediaReader;
  const {Input,ALL_FORMATS,BlobSource,AudioBufferSink}=media;
- if(!Input||!ALL_FORMATS||!BlobSource||!AudioBufferSink)throw new Error("تعذر تحميل مكتبة قراءة الصوت.");
+ if(!Input||!ALL_FORMATS||!BlobSource||!AudioBufferSink)throw new Error("تعذر تحميل مكتبة قراءة الصوت الاحتياطية.");
  const input=new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
  try{
   previewStatus("جارٍ فحص مسارات الصوت داخل الملف…");
   const tracks=await input.getAudioTracks();
   if(!tracks.length)throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");
   let audioTrack=tracks[0];
-  for(const track of tracks){
-   if(await track.canDecode()){audioTrack=track;break;}
-  }
-  if(!(await audioTrack.canDecode()))throw new Error("مسار الصوت موجود لكن ترميزه غير مدعوم لفك الصوت في هذا المتصفح.");
-  const first=await audioTrack.getFirstTimestamp();
-  const last=await audioTrack.computeDuration();
-  const origin=Math.min(0,Number.isFinite(first)?first:0);
-  const end=Number.isFinite(last)?last:video.duration;
-  const totalSamples=Math.ceil((end-origin)*16000);
-  if(!Number.isFinite(totalSamples)||totalSamples<=0)throw new Error("تعذر تحديد مدة المسار الصوتي.");
-  const output=new Float32Array(totalSamples);
-  const sink=new AudioBufferSink(audioTrack);
-  let buffers=0,totalFrames=0;
-  previewStatus("تم العثور على مسار الصوت. جارٍ فك الصوت مباشرة من الملف دون تشغيل الفيديو…");
+  for(const track of tracks)if(await track.canDecode()){audioTrack=track;break;}
+  if(!(await audioTrack.canDecode()))throw new Error("ترميز الصوت غير مدعوم في القارئ الاحتياطي.");
+  const first=await audioTrack.getFirstTimestamp(),duration=await audioTrack.computeDuration();
+  const origin=Math.min(0,Number.isFinite(first)?first:0),end=Number.isFinite(duration)?duration:video.duration;
+  const output=new Float32Array(Math.ceil((end-origin)*16000)),sink=new AudioBufferSink(audioTrack);
+  let buffers=0;
   for await(const item of sink.buffers()){
-   const buffer=item.buffer,timestamp=item.timestamp;
-   if(!buffer||!buffer.length)continue;
+   const buffer=item.buffer;if(!buffer||!buffer.length)continue;
    const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
-   const start=Math.max(0,Math.floor((timestamp-origin)*16000));
+   const start=Math.max(0,Math.floor((item.timestamp-origin)*16000));
    const count=Math.min(Math.ceil(buffer.duration*16000),output.length-start);
    for(let j=0;j<count;j++){
-    const sourcePosition=(j/16000)*buffer.sampleRate;
-    const left=Math.floor(sourcePosition),fraction=sourcePosition-left;
-    let mixed=0;
-    for(let c=0;c<channels.length;c++){
-     const data=channels[c],a=data[Math.min(left,data.length-1)]||0,b=data[Math.min(left+1,data.length-1)]||0;
-     mixed+=(a+(b-a)*fraction)/channels.length;
-    }
+    const pos=j*buffer.sampleRate/16000,left=Math.floor(pos),frac=pos-left;let mixed=0;
+    for(const data of channels){const a=data[Math.min(left,data.length-1)]||0,b=data[Math.min(left+1,data.length-1)]||0;mixed+=(a+(b-a)*frac)/channels.length;}
     output[start+j]=mixed;
    }
-   buffers++;totalFrames+=buffer.length;
-   if(buffers%12===0)previewStatus("استخراج الصوت مباشرة من الملف… "+Math.round(Math.min(100,totalFrames/(Math.max(1,(end-origin)*buffer.sampleRate))*100))+"%");
+   buffers++;
   }
   let peak=0;for(let i=0;i<output.length;i++)peak=Math.max(peak,Math.abs(output[i]));
-  if(!buffers||!peak)throw new Error("تم فتح الملف لكن مسار الصوت فارغ أو صامت.");
+  if(!buffers||!peak)throw new Error("مسار الصوت فارغ أو صامت بعد الاستخراج.");
   return output;
- }finally{
-  input.dispose();
- }
+ }finally{input.dispose();}
 }
 function nllbLang(code){return code;}
 function detectSpeechLanguage(text,choice){
@@ -261,9 +289,10 @@ async function runAutomaticSubtitles(){
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
  $("recognizedText").value="";$("generatedText").value="";
  try{
-  const tr=await loadSpeechModel();
-  previewStatus("المرحلة 3/4: جارٍ استخراج صوت الفيديو…");await yieldToUI();
+  previewStatus("المرحلة 1/4: جارٍ استخراج الصوت من الفيديو…");await yieldToUI();
   const audio=await extractMono16k(),seconds=audio.length/16000;
+  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). جارٍ تحميل نموذج فهم الصوت…");await yieldToUI();
+  const tr=await loadSpeechModel();
   if(!audio.length)throw new Error("لم يتم العثور على صوت قابل للقراءة داخل الفيديو.");
   previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). المرحلة 4/4: Whisper يستمع إلى صوتك ويحوّله إلى نص…");await yieldToUI();
   const sourceChoice=$("speechLang").value,targetCode=$("autoTargetLang").value;
