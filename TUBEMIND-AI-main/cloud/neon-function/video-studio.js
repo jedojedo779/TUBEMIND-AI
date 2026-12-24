@@ -115,7 +115,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   if(!chunks.length)return [];
   if(aiState().state!=="configured")fail("يلزم إعداد Cloudflare Workers AI لترجمة الترجمة إلى اللغة المختارة.");
   const input=chunks.map(x=>({index:x.index,text:x.text}));
-  const result=await generate("subtitle_translator","ترجم كل مقطع إلى اللغة ذات الرمز "+target+". أعد JSON فقط بالشكل {translations:[{index:0,text:"..."}]}. لا تغير التوقيت أو الترتيب ولا تدمج المقاطع.",{segments:input,target_language:target});
+  const result=await generate("subtitle_translator","ترجم كل مقطع إلى اللغة ذات الرمز "+target+". أخرج JSON فقط يحتوي على translations array، وكل عنصر فيه index وtext كنص. لا تغير التوقيت أو الترتيب ولا تدمج المقاطع.",{segments:input,target_language:target});
   let parsed;try{const a=result.text,b=a.indexOf("{"),e=a.lastIndexOf("}");parsed=JSON.parse(a.slice(b,e+1));}catch{fail("تعذر تحليل ترجمة المقاطع بصيغة JSON.");}
   const list=parsed.translations;if(!Array.isArray(list)||list.length!==chunks.length)fail("عدد المقاطع المترجمة لا يطابق النص الأصلي.");
   return chunks.map((x,i)=>{const t=list[i];if(Number(t.index)!==x.index||typeof t.text!=="string"||!t.text.trim())fail("نتيجة الترجمة غير مكتملة أو تغير ترتيب المقاطع.");return{...x,text:t.text.trim()};});
