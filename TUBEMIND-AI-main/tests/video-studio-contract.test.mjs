@@ -10,7 +10,7 @@ const page = await readFile(new URL("video-studio/index.html", root), "utf8");
 test("Neon function wires authenticated video studio routes", () => {
   assert.match(index, /createVideoStudioService/);
   assert.match(index, /path===\"\/video-studio\"/);
-  assert.match(index, /studioUploadContent/);
+  assert.match(index, /studioUploadContent/);\n  assert.match(index, /videoStudio\\.poll\\(item\\.id\\)/);
   assert.match(index, /\[\"POST\",\"PUT\"\]/);
 });
 
@@ -40,7 +40,7 @@ test("subtitle modes, timestamped transcription, and selected-language translati
 
 test("studio interface exposes upload, styles, resolution, language and hide controls", () => {
   for (const label of ["Anime", "3D Animation", "Cartoon", "Cinematic", "Realistic", "4K Native"]) assert.ok(page.includes(label));
-  assert.match(page, /showSubs/);
+  assert.match(page, /showSubs/);\n  assert.match(page, /tubemindVideoStudioJob/);
   assert.match(page, /targetLang/);
   assert.match(page, /تنزيل الترجمة VTT/);
   assert.doesNotMatch(page, /FAL_KEY|CLOUDFLARE_API_TOKEN/);
