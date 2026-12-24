@@ -1,160 +1,18 @@
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+// Hosted video processing was removed from the free browser-local edition.
+export const VIDEO_STUDIO_ENDPOINT = null;
 
-export const VIDEO_STUDIO_ENDPOINT = "kling/v4/video-to-video/edit";
-export const videoStudioPage = `<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TUBEMIND AI — Video Studio</title>
-<style>
-:root{color-scheme:dark;--bg:#090d16;--panel:#121b2b;--line:#293951;--text:#f3f6ff;--muted:#9baac0;--accent:#8b7cff;--cyan:#52d6d0}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -15%,#28305a 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.65 system-ui,Segoe UI,Tahoma,sans-serif}header{display:flex;align-items:center;justify-content:space-between;padding:18px 5vw;border-bottom:1px solid var(--line);background:#0b1220cc;position:sticky;top:0;z-index:2;backdrop-filter:blur(14px)}.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;font-weight:900;color:#09111d;font-size:20px}h1{font-size:18px;margin:0}.tag,.muted{font-size:12px;color:var(--muted)}main{max-width:1180px;margin:28px auto;padding:0 18px}.intro{margin-bottom:20px}.intro h2{font-size:clamp(25px,4vw,36px);line-height:1.2;margin:0 0 8px}.intro p{color:var(--muted);margin:0}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(310px,.9fr);gap:16px}.panel{background:linear-gradient(160deg,#172338,#101827);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:15px}.panel h3{font-size:17px;margin:0 0 13px}.upload{display:block;border:1px dashed #61749a;border-radius:13px;padding:24px;text-align:center;background:#101a2a;cursor:pointer}.upload strong{display:block}.upload small{color:var(--muted)}input[type=file]{display:none}input[type=text],select{width:100%;background:#0c1422;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit}.field{margin:12px 0}label{display:block;color:#c4cde0;font-size:13px;margin-bottom:6px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{background:#0c1422;border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer;color:#d8e0ef;font:inherit}.chip.active{border-color:var(--accent);background:#282348;color:white}.preview{margin-top:12px;background:#05070c;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;position:relative}.preview video{width:100%;height:100%;object-fit:contain}.empty{color:var(--muted);padding:20px;text-align:center}.preview video::cue{direction:rtl;text-align:center;background:rgba(0,0,0,.72);color:var(--caption-color,white);font-size:var(--caption-size,1.1em)}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.divider{height:1px;background:var(--line);margin:17px 0}.toggle{display:flex;gap:8px;align-items:center}.toggle input{accent-color:var(--accent)}.notice{border:1px solid #735e35;background:#292313;color:#f3d99b;border-radius:10px;padding:11px;margin-top:12px;font-size:12px}.primary{width:100%;border:0;border-radius:11px;padding:12px;background:linear-gradient(100deg,var(--accent),#5c9bff);color:white;font:inherit;font-weight:800;cursor:pointer;margin-top:12px}.primary:disabled{opacity:.5;cursor:not-allowed}.status{background:#0c1422;border:1px solid var(--line);padding:10px;border-radius:9px;margin-top:10px;white-space:pre-wrap}.hidden{display:none!important}.subtools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.subtools button{background:#293951;border:0;color:white;border-radius:8px;padding:8px 10px;cursor:pointer}@media(max-width:850px){.layout{grid-template-columns:1fr}}@media(max-width:520px){.fields{grid-template-columns:1fr}header{padding:14px}.panel{padding:14px}}
-</style></head><body>
-<header><div class="brand"><div class="logo">T</div><div><h1>TUBEMIND AI</h1><div class="tag">VIDEO-TO-VIDEO AI STUDIO</div></div></div><div id="connection" class="muted">جارٍ التحقق...</div></header>
-<main><section id="login" class="panel hidden"><h3>دخول المالك</h3><label for="password">كلمة مرور المالك</label><input id="password" type="password" autocomplete="current-password"><button class="primary" id="loginBtn">دخول</button><div id="loginMsg" class="muted"></div></section>
-<div id="app" class="hidden"><section class="intro"><h2>حوّل فيديوك إلى عالم جديد</h2><p>ارفع فيديوك، اختر الأسلوب والجودة، ثم حدد لغة الترجمة. سيظهر السعر قبل بدء المعالجة المدفوعة.</p></section>
-<div class="layout"><section class="panel"><h3>١. الفيديو الأصلي</h3><label class="upload" for="videoFile"><strong>＋ اختر فيديو أو اسحبه هنا</strong><small>MP4 / MOV / WebM — حتى 300MB، مدة 3–30 ثانية حاليًا</small></label><input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm"><div class="preview"><div class="empty" id="empty">ستظهر معاينة الفيديو هنا</div><video id="sourceVideo" class="hidden" controls playsinline></video></div><div class="row muted"><span id="fileName">لم يتم اختيار ملف</span><span id="fileSize"></span></div>
-<div class="divider"></div><h3>٢. أسلوب التحويل</h3><div class="chips" id="styles"><button class="chip active" data-style="anime">Anime</button><button class="chip" data-style="3d">3D Animation</button><button class="chip" data-style="cartoon">Cartoon</button><button class="chip" data-style="cinematic">Cinematic</button><button class="chip" data-style="realistic">Realistic</button></div><div class="field"><label for="extraPrompt">وصف إضافي اختياري</label><input id="extraPrompt" type="text" placeholder="مثال: ألوان زاهية وإضاءة ناعمة"></div>
-<div class="divider"></div><h3>٣. الجودة</h3><div class="chips" id="qualities"><button class="chip active" data-quality="1080p">1080p</button><button class="chip" data-quality="4k">4K Native</button></div><p class="muted">الجودة النهائية تعتمد على نموذج Kling 4.0.</p></section>
-<section class="panel"><h3>٤. الترجمة</h3><div class="field"><label>طريقة عرض الترجمة</label><div class="chips" id="modes"><button class="chip active" data-mode="both">الأصلية + المترجمة</button><button class="chip" data-mode="original">الأصلية فقط</button><button class="chip" data-mode="translated">المترجمة فقط</button><button class="chip" data-mode="off">بدون ترجمة</button></div></div>
-<div class="fields"><div class="field"><label for="sourceLang">لغة الكلام</label><select id="sourceLang"><option value="auto">اكتشاف تلقائي</option><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="ko">الكورية</option><option value="zh">الصينية</option><option value="it">الإيطالية</option><option value="pt">البرتغالية</option><option value="ru">الروسية</option></select></div><div class="field"><label for="targetLang">لغة الترجمة</label><select id="targetLang"><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="ko">الكورية</option><option value="zh">الصينية</option><option value="it">الإيطالية</option><option value="pt">البرتغالية</option><option value="ru">الروسية</option></select></div></div>
-<label class="toggle"><input id="showSubs" type="checkbox" checked> إظهار الترجمة أثناء المعاينة</label><div class="fields"><div class="field"><label for="fontSize">حجم الترجمة</label><select id="fontSize"><option value="16">صغير</option><option value="22" selected>متوسط</option><option value="30">كبير</option></select></div><div class="field"><label for="fontColor">لون الخط</label><input id="fontColor" type="color" value="#ffffff"></div></div>
-<div class="divider"></div><h3>٥. بدء التحويل</h3><div class="row"><span class="muted">النمط</span><b id="summaryStyle">Anime</b></div><div class="row"><span class="muted">الجودة</span><b id="summaryQuality">1080p</b></div><div class="row"><span class="muted">الترجمة</span><b id="summaryMode">الأصلية + المترجمة</b></div><div class="notice">حدود المحرك: 3–30 ثانية، أبعاد لا تقل عن 700×700 بكسل، ونسبة أبعاد 0.4–2.5. 4K أصلي مدعوم. يتطلب التحويل رصيدًا في fal.ai وخدمة ترجمة Workers AI. يُرسل الفيديو إلى fal.ai للمعالجة عبر رابط مؤقت؛ لا ترفع محتوى حساسًا دون التأكد من ملاءمة سياسة المزود.</div><button class="primary" id="startBtn" disabled>اختر فيديو أولًا</button><div class="status" id="status">لم يتم رفع فيديو بعد.</div><div id="result" class="hidden"><h3>الفيديو الناتج</h3><video id="outputVideo" controls playsinline style="width:100%;border-radius:12px"></video><div class="subtools"><button id="downloadVideo">تنزيل MP4</button><button id="downloadSubs">تنزيل الترجمة VTT</button><button id="hideSubs">إخفاء الترجمة</button></div></div></section></div></div></main>
-<script>
-let csrf="",file=null,quote=null,jobId="",style="anime",quality="1080p",mode="both",sourceUrl="",subtitles=null,polling=false;
-const $=id=>document.getElementById(id),modeNames={both:"الأصلية + المترجمة",original:"الأصلية فقط",translated:"المترجمة فقط",off:"بدون ترجمة"},styleNames={anime:"Anime","3d":"3D Animation",cartoon:"Cartoon",cinematic:"Cinematic",realistic:"Realistic"};
-async function api(path,body,method){const headers={Accept:"application/json"};if(body&&!(body instanceof File)){headers["Content-Type"]="application/json";headers["X-CSRF-Token"]=csrf}else if(body instanceof File){headers["Content-Type"]=body.type;headers["X-CSRF-Token"]=csrf}const r=await fetch(path,{method:method||(body?"POST":"GET"),credentials:"same-origin",headers,body:body?(body instanceof File?body:JSON.stringify(body)):undefined});const d=(r.headers.get("content-type")||"").includes("json")?await r.json():{};if(!r.ok)throw Error(d.error||("HTTP "+r.status));return d}
-async function boot(){try{const s=await api("/api/auth/session");csrf=s.csrf_token;$("app").classList.remove("hidden");$("connection").textContent="متصل بحساب المالك";const saved=localStorage.getItem("tubemindVideoStudioJob");if(saved){jobId=saved;poll()}}catch{$("login").classList.remove("hidden");$("connection").textContent="يلزم تسجيل الدخول"}}
-$("loginBtn").onclick=async()=>{try{await api("/auth/login",{password:$("password").value});await boot()}catch(e){$("loginMsg").textContent=e.message}};
-function activate(group,key,val){document.querySelectorAll("#"+group+" .chip").forEach(b=>b.classList.toggle("active",b.dataset[key]===val))}
-$("styles").onclick=e=>{const b=e.target.closest("[data-style]");if(!b)return;style=b.dataset.style;activate("styles","style",style);$("summaryStyle").textContent=styleNames[style]};
-$("qualities").onclick=e=>{const b=e.target.closest("[data-quality]");if(!b)return;quality=b.dataset.quality;activate("qualities","quality",quality);$("summaryQuality").textContent=quality.toUpperCase()};
-$("modes").onclick=e=>{const b=e.target.closest("[data-mode]");if(!b)return;mode=b.dataset.mode;activate("modes","mode",mode);$("summaryMode").textContent=modeNames[mode]};
-$("videoFile").onchange=e=>{file=e.target.files[0];if(!file)return;if(file.size>300*1024*1024){$("status").textContent="حجم الفيديو يتجاوز 300 ميجابايت.";file=null;return}if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);$("sourceVideo").src=sourceUrl;$("sourceVideo").classList.remove("hidden");$("empty").classList.add("hidden");$("fileName").textContent=file.name;$("fileSize").textContent=(file.size/1048576).toFixed(1)+" MB";$("startBtn").disabled=false;$("startBtn").textContent="رفع الفيديو وحساب التكلفة"};
-function waitMetadata(v){if(v.readyState>=1)return Promise.resolve();return new Promise((resolve,reject)=>{v.onloadedmetadata=resolve;v.onerror=()=>reject(Error("تعذر قراءة بيانات الفيديو"))})}
-function vttTime(s){const n=Math.max(0,s),h=Math.floor(n/3600),m=Math.floor(n%3600/60),sec=(n%60).toFixed(3).padStart(6,"0");return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+sec}
-function makeVtt(){const original=subtitles?.original?.chunks||[],translated=subtitles?.translated||[];let cues=[];if(mode==="original")cues=original;else if(mode==="translated")cues=translated;else if(mode==="both")cues=original.map((x,i)=>({...x,text:x.text+(translated[i]&&translated[i].text!==x.text?"\\n"+translated[i].text:"")}));return "WEBVTT\\n\\n"+cues.map(x=>vttTime(x.start)+" --> "+vttTime(x.end)+"\\n"+x.text.replace(/-->/g,"→")).join("\\n\\n")}
-function showCaptions(){const v=$("outputVideo"),old=v.querySelector("track");if(old)old.remove();if(!subtitles||mode==="off"||!$("showSubs").checked)return;const track=document.createElement("track");track.kind="captions";track.label="Subtitles";track.srclang=$("targetLang").value;track.src=URL.createObjectURL(new Blob([makeVtt()],{type:"text/vtt"}));track.default=true;v.appendChild(track);track.track.mode="showing";v.style.setProperty("--caption-size",$("fontSize").value+"px");v.style.setProperty("--caption-color",$("fontColor").value)}
-$("showSubs").onchange=showCaptions;$("fontSize").onchange=showCaptions;$("fontColor").oninput=showCaptions;
-$("startBtn").onclick=async()=>{if(!file)return;const btn=$("startBtn");btn.disabled=true;try{await waitMetadata($("sourceVideo"));const duration=$("sourceVideo").duration,width=$("sourceVideo").videoWidth,height=$("sourceVideo").videoHeight;if(duration<3||duration>30.05)throw Error("المدة المدعومة حاليًا من 3 إلى 30 ثانية.");if(width<700||height<700)throw Error("أبعاد الفيديو يجب ألا تقل عن 700×700 بكسل.");$("status").textContent="إنشاء جلسة رفع آمنة...";const up=await api("/api/video-studio/uploads",{filename:file.name,content_type:file.type,size_bytes:file.size});$("status").textContent="رفع الفيديو إلى التخزين الخاص...";await api(up.upload_url,file,"PUT");$("status").textContent="حساب تكلفة التحويل...";quote=await api("/api/video-studio/jobs/"+up.id+"/quote",{duration_seconds:duration,width,height,style,quality,extra_prompt:$("extraPrompt").value,subtitle_mode:mode,source_language:$("sourceLang").value,target_language:$("targetLang").value,subtitle_options:{font_size:Number($("fontSize").value),font_color:$("fontColor").value}});const ok=confirm("النموذج: "+quote.model+"\\nالجودة: "+quote.resolution+"\\nالمدة المحتسبة: "+quote.billable_seconds+" ثانية\\nتكلفة تحويل الفيديو التقديرية: $"+quote.estimated_total_usd.toFixed(4)+" USD\\n"+quote.additional_costs_note+"\\n\\nسيتم إرسال الفيديو لمزود الذكاء الاصطناعي عبر رابط مؤقت. هل توافق على بدء المعالجة المدفوعة؟");if(!ok){$("status").textContent="تم إلغاء المعالجة. لم يبدأ التوليد المدفوع.";btn.disabled=false;btn.textContent="ابدأ من جديد";return}await api("/api/video-studio/jobs/"+up.id+"/start",{quote_token:quote.quote_token,accepted_total_usd:quote.estimated_total_usd});jobId=up.id;localStorage.setItem("tubemindVideoStudioJob",jobId);$("status").textContent="بدأ التحويل. يتم تحديث حالة المهمة تلقائيًا.";poll()}catch(e){$("status").textContent="تعذر بدء التحويل: "+e.message;btn.disabled=false;btn.textContent="إعادة المحاولة"}};
-async function poll(){if(polling)return;polling=true;try{while(jobId){const d=await api("/api/video-studio/jobs/"+jobId);if(d.subtitle_mode){mode=d.subtitle_mode;activate("modes","mode",mode);$("summaryMode").textContent=modeNames[mode]}if(d.target_language)$("targetLang").value=d.target_language;if(d.source_language&&d.source_language!=="auto")$("sourceLang").value=d.source_language;$("status").textContent="الحالة: "+d.status+(d.error?"\\n"+(d.error.message||d.error.subtitle_error||""):"");if(d.status==="completed"){$("outputVideo").src=d.output_url;$("result").classList.remove("hidden");subtitles=d.transcript?{original:d.transcript,translated:d.translated_segments||[]}:null;showCaptions();$("downloadVideo").onclick=()=>{const a=document.createElement("a");a.href=d.download_url;a.download="tubemind-transformed.mp4";a.click()};$("downloadSubs").onclick=()=>{if(!subtitles)return;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([makeVtt()],{type:"text/vtt"}));a.download="tubemind-subtitles.vtt";a.click()};$("hideSubs").onclick=()=>{$("showSubs").checked=false;showCaptions()};break}if(d.status==="failed")break;await new Promise(r=>setTimeout(r,8000))}}catch(e){$("status").textContent="تعذر تحديث حالة المهمة: "+e.message}finally{polling=false}}
-boot();
-</script></body></html>`;
-const RATES = { "1080p": 0.141, "4k": 0.329 };
-const STYLES = {
- anime: "Transform the entire source video into high-quality Japanese anime animation. Preserve the same people, actions, timing, camera movement, scene composition and continuity. Detailed anime backgrounds, consistent character identity and smooth coherent motion.",
- "3d": "Transform the entire source video into polished cinematic 3D animated feature-film style. Preserve the same people, actions, timing, camera movement, scene composition and continuity. Detailed 3D characters, expressive animation and physically coherent motion.",
- cartoon: "Transform the entire source video into clean colorful 2D cartoon animation. Preserve the same people, actions, timing, camera movement, scene composition and continuity. Consistent character designs and smooth cartoon motion.",
- cinematic: "Restyle the source video as a premium cinematic live-action film. Preserve the same subjects, actions, timing and camera movement. Rich film lighting, natural textures and coherent motion.",
- realistic: "Enhance the source video toward natural photorealism. Preserve the original subjects, actions, timing and camera movement. Realistic textures, natural lighting, stable details and coherent motion."
+const disabled = () => {
+  throw new Error("Hosted video processing is disabled. Use the local free video studio in your browser.");
 };
-const LANGS = new Set(["ar","en","fr","es","de","tr","ja","ko","zh","it","pt","ru","hi","ur","fa","id","nl","pl","sv","uk","vi"]);
-const fail = (message) => { throw new Error(message); };
-export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjectCommand,Readable,randomBytes,hmac,equal,falRequest,generate,aiState}) {
- async function ensureSchema() {
-  await pool.query("CREATE TABLE IF NOT EXISTS video_transform_jobs(id text PRIMARY KEY,source_object_key text NOT NULL,source_filename text NOT NULL,source_content_type text NOT NULL,source_size_bytes bigint NOT NULL,duration_seconds numeric NOT NULL,width integer NOT NULL,height integer NOT NULL,style text NOT NULL,quality text NOT NULL,extra_prompt text NOT NULL DEFAULT '',subtitle_mode text NOT NULL DEFAULT 'both',source_language text NOT NULL DEFAULT 'auto',target_language text NOT NULL DEFAULT 'ar',subtitle_options_json text NOT NULL DEFAULT '{}',status text NOT NULL DEFAULT 'uploading',fal_request_id text,transcription_request_id text,output_object_key text,output_size_bytes bigint,transcript_json text,translation_json text,error_json text,quote_json text,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now())");
-  await pool.query("CREATE INDEX IF NOT EXISTS video_transform_jobs_status_idx ON video_transform_jobs(status,updated_at DESC)");
- }
- async function createUpload(d) {
-  await ensureSchema();
-  const filename=String(d.filename||"video.mp4").replaceAll("/","_").replaceAll(String.fromCharCode(92),"_").slice(0,160),type=String(d.content_type||"").toLowerCase(),size=Number(d.size_bytes);
-  if(!["video/mp4","video/quicktime","video/webm"].includes(type))fail("الصيغ المدعومة حاليًا MP4 وMOV وWebM.");
-  if(!Number.isInteger(size)||size<1024||size>300*1024*1024)fail("حجم الفيديو يجب أن يكون بين 1 كيلوبايت و300 ميجابايت.");
-  const id=randomBytes(16).toString("hex"),key="video-studio/"+id+"/source";
-  await pool.query("INSERT INTO video_transform_jobs(id,source_object_key,source_filename,source_content_type,source_size_bytes,duration_seconds,width,height,style,quality,status) VALUES($1,$2,$3,$4,$5,0,0,0,'anime','1080p','uploading')",[id,key,filename,type,size]);
-  return {id,upload_url:"/api/video-studio/uploads/"+id+"/content",max_size_bytes:300*1024*1024};
- }
- async function storeUpload(id,req) {
-  const r=await pool.query("SELECT source_object_key,source_content_type,source_size_bytes,status FROM video_transform_jobs WHERE id=$1",[id]);
-  if(!r.rowCount)fail("جلسة رفع الفيديو غير موجودة.");
-  const row=r.rows[0];if(row.status!=="uploading")fail("جلسة الرفع غير صالحة أو استُخدمت بالفعل.");
-  const declared=Number(req.headers.get("content-length")||0),expected=Number(row.source_size_bytes);
-  if(declared&&declared!==expected)fail("حجم الملف المرسل لا يطابق الحجم المعلن.");
-  const contentType=(req.headers.get("content-type")||"").split(";")[0].toLowerCase();
-  if(contentType!==row.source_content_type)fail("نوع الملف لا يطابق نوع الملف المختار.");
-  await mediaS3().send(new PutObjectCommand({Bucket:"tubemind-media",Key:row.source_object_key,Body:Readable.fromWeb(req.body),ContentLength:expected,ContentType:contentType,CacheControl:"private, no-store"}));
-  await pool.query("UPDATE video_transform_jobs SET status='uploaded',updated_at=now() WHERE id=$1",[id]);
-  return {ok:true,id,size_bytes:expected};
- }
- async function quote(id,d) {
-  const r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);
-  if(!r.rowCount)fail("مشروع التحويل غير موجود.");
-  const j=r.rows[0];if(j.status!=="uploaded")fail("ارفع الفيديو كاملًا أولًا.");
-  const duration=Number(d.duration_seconds),width=Number(d.width),height=Number(d.height),style=String(d.style||"anime"),quality=String(d.quality||"1080p"),mode=String(d.subtitle_mode||"both"),sourceLang=String(d.source_language||"auto"),targetLang=String(d.target_language||"ar");
-  if(!Number.isFinite(duration)||duration<3||duration>30.05)fail("Kling 4.0 يقبل حاليًا مقاطع من 3 إلى 30 ثانية فقط.");
-  if(!Number.isInteger(width)||!Number.isInteger(height)||width<700||height<700||width>4553||height>4553)fail("أبعاد الفيديو يجب أن تكون بين 700 و4553 بكسل في كل اتجاه.");
-  if(width/height<0.4||width/height>2.5)fail("نسبة أبعاد الفيديو خارج النطاق المدعوم.");
-  if(!STYLES[style]||!RATES[quality])fail("نمط التحويل أو الجودة غير مدعوم.");
-  if(!process.env.FAL_KEY)fail("مفتاح FAL_KEY غير مضبوط على الخادم.");
-  if(["both","translated"].includes(mode)&&aiState().state!=="configured")fail("يجب إعداد Cloudflare Workers AI لترجمة الكلام إلى اللغة المختارة قبل بدء المعالجة المدفوعة.");
-  if(!["both","original","translated","off"].includes(mode))fail("اختيار الترجمة غير صالح.");
-  if(!LANGS.has(targetLang)||!(sourceLang==="auto"||LANGS.has(sourceLang)))fail("لغة الترجمة غير مدعومة.");
-  const billable=Number((duration*2).toFixed(2)),rate=RATES[quality],total=Number((billable*rate).toFixed(4)),expires=Date.now()+10*60*1000;
-  const payload=Buffer.from(JSON.stringify({id,style,quality,mode,sourceLang,targetLang,duration,width,height,billable,rate,total,expires,extra:String(d.extra_prompt||"").slice(0,900)})).toString("base64url"),token=payload+"."+hmac(payload);
-  await pool.query("UPDATE video_transform_jobs SET duration_seconds=$2,width=$3,height=$4,style=$5,quality=$6,extra_prompt=$7,subtitle_mode=$8,source_language=$9,target_language=$10,subtitle_options_json=$11,quote_json=$12,status='quoted',updated_at=now() WHERE id=$1",[id,duration,width,height,style,quality,String(d.extra_prompt||"").slice(0,900),mode,sourceLang,targetLang,JSON.stringify(d.subtitle_options||{}),JSON.stringify({total,expires})]);
-  return {provider:"fal.ai",model:"Kling 4.0 Video-to-Video Edit",resolution:quality,billable_seconds:billable,rate_usd_per_second:rate,estimated_total_usd:total,additional_costs_note:mode==="off"?"لا توجد معالجة صوت أو ترجمة مطلوبة.":"السعر أعلاه لتحويل الفيديو فقط؛ رسوم التفريغ والترجمة لدى fal.ai وCloudflare غير مشمولة وقد تُضاف.",currency:"USD",expires_at:new Date(expires).toISOString(),quote_token:token,limits:{duration:"3–30 seconds",min_width:700,min_height:700,max_file_size_mb:300}};
- }
- async function start(id,token,accepted) {
-  const [payload,sig]=String(token||"").split(".");
-  if(!payload||!equal(sig,hmac(payload)))fail("عرض السعر غير صالح.");
-  let q;try{q=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));}catch{fail("تعذر قراءة عرض السعر.");}
-  if(q.id!==id||Date.now()>q.expires)fail("انتهت صلاحية عرض السعر؛ اطلب عرضًا جديدًا.");
-  if(!Number.isFinite(Number(accepted))||Math.abs(Number(accepted)-q.total)>0.00001)fail("يجب أن تطابق الموافقة إجمالي السعر المعروض.");
-  if(!process.env.FAL_KEY)fail("مفتاح FAL_KEY غير مضبوط على الخادم.");
-  const r=await pool.query("UPDATE video_transform_jobs SET status='submitting',updated_at=now() WHERE id=$1 AND status='quoted' RETURNING *",[id]);
-  if(!r.rowCount)fail("المشروع ليس جاهزًا للمعالجة أو بدأ بالفعل.");
-  const j=r.rows[0],prompt=(STYLES[q.style]+" "+String(q.extra||"")+" Preserve the original audio and speech where supported. Do not add subtitles, captions, text, logos or watermarks.").slice(0,5000);
-  let result,sourceUrl;
-  try{sourceUrl=await getSignedUrl(mediaS3(),new GetObjectCommand({Bucket:"tubemind-media",Key:j.source_object_key}),{expiresIn:21600});result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}})}catch(e){await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:String(e.message).slice(0,700)})]);throw e}
-  if(!result.request_id){await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:"fal did not return a request id"})]);fail("مزود الفيديو لم يُرجع رقم المهمة.");}
-  let transcriptionId=null;
-  if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
-  await pool.query("UPDATE video_transform_jobs SET fal_request_id=$2,transcription_request_id=$3,status='processing',updated_at=now() WHERE id=$1",[id,result.request_id,transcriptionId]);
-  return {ok:true,id,status:"processing",provider:"fal.ai",model:"Kling 4.0 Video-to-Video Edit",transcription_status:q.mode==="off"?"disabled":transcriptionId?"queued":"unavailable"};
- }
- function normalizeChunks(data) {
-  return (Array.isArray(data?.chunks)?data.chunks:[]).map((c,i)=>{const ts=Array.isArray(c.timestamp)?c.timestamp:[0,0];return{index:i,start:Number(ts[0])||0,end:Number(ts[1])||((Number(ts[0])||0)+2),text:String(c.text||"").trim()};}).filter(c=>c.text&&c.end>c.start).slice(0,2000);
- }
- async function translateChunks(chunks,target) {
-  if(!chunks.length)return [];
-  if(aiState().state!=="configured")fail("يلزم إعداد Cloudflare Workers AI لترجمة الترجمة إلى اللغة المختارة.");
-  const input=chunks.map(x=>({index:x.index,text:x.text}));
-  const result=await generate("subtitle_translator","ترجم كل مقطع إلى اللغة ذات الرمز "+target+". أخرج JSON فقط يحتوي على translations array، وكل عنصر فيه index وtext كنص. لا تغير التوقيت أو الترتيب ولا تدمج المقاطع.",{segments:input,target_language:target});
-  let parsed;try{const a=result.text,b=a.indexOf("{"),e=a.lastIndexOf("}");parsed=JSON.parse(a.slice(b,e+1));}catch{fail("تعذر تحليل ترجمة المقاطع بصيغة JSON.");}
-  const list=parsed.translations;if(!Array.isArray(list)||list.length!==chunks.length)fail("عدد المقاطع المترجمة لا يطابق النص الأصلي.");
-  return chunks.map((x,i)=>{const t=list[i];if(Number(t.index)!==x.index||typeof t.text!=="string"||!t.text.trim())fail("نتيجة الترجمة غير مكتملة أو تغير ترتيب المقاطع.");return{...x,text:t.text.trim()};});
- }
- async function poll(id) {
-  let r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);if(!r.rowCount)fail("المشروع غير موجود.");let j=r.rows[0];
-  if(j.status==="submitting"&&Date.now()-new Date(j.updated_at).getTime()>600000){await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:"Provider submission did not finish; no automatic resubmission was attempted."})]);return{id,status:"failed",error:{message:"انتهت مهلة إرسال طلب التحويل؛ لم نعد إرساله تلقائيًا لتجنب خصم مكرر."}}}
-  if(j.fal_request_id&&["processing","transcribing"].includes(j.status))try{
-   const st=await falRequest("https://queue.fal.run/"+VIDEO_STUDIO_ENDPOINT+"/requests/"+encodeURIComponent(j.fal_request_id)+"/status",{method:"GET",headers:{}});
-   if(st.status==="COMPLETED"){
-    const raw=await falRequest("https://queue.fal.run/"+VIDEO_STUDIO_ENDPOINT+"/requests/"+encodeURIComponent(j.fal_request_id),{method:"GET",headers:{}}),data=raw.data||raw,video=data.video;
-    if(!video?.url)fail("مزود الفيديو لم يرجع رابط MP4.");
-    const dl=await fetch(video.url,{signal:AbortSignal.timeout(180000)});if(!dl.ok)fail("تعذر تنزيل الفيديو الناتج.");
-    const bytes=Buffer.from(await dl.arrayBuffer());if(bytes.length<5000||bytes.length>500*1024*1024||bytes.subarray(4,8).toString()!=="ftyp")fail("ملف MP4 الناتج غير صالح أو أكبر من 500 ميجابايت.");
-    const key="video-studio/"+id+"/output.mp4";await mediaS3().send(new PutObjectCommand({Bucket:"tubemind-media",Key:key,Body:bytes,ContentLength:bytes.length,ContentType:"video/mp4",CacheControl:"private, no-store"}));
-    await pool.query("UPDATE video_transform_jobs SET output_object_key=$2,output_size_bytes=$3,status='video_ready',updated_at=now() WHERE id=$1",[id,key,bytes.length]);
-   }else if(st.status==="FAILED"||st.status==="CANCELLED")await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:String(st.error||st.status).slice(0,700)})]);
-  }catch(e){console.error("STUDIO_VIDEO_POLL",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:String(e.message).slice(0,700)})]);}
-  r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);j=r.rows[0];
-  if(j.transcription_request_id&&!j.transcript_json&&j.subtitle_mode!=="off")try{
-   const st=await falRequest("https://queue.fal.run/fal-ai/wizper/requests/"+encodeURIComponent(j.transcription_request_id)+"/status",{method:"GET",headers:{}});
-   if(st.status==="COMPLETED"){
-    const raw=await falRequest("https://queue.fal.run/fal-ai/wizper/requests/"+encodeURIComponent(j.transcription_request_id),{method:"GET",headers:{}}),data=raw.data||raw,chunks=normalizeChunks(data),languages=Array.isArray(data.languages)?data.languages:[],sourceLanguage=j.source_language==="auto"?(languages[0]||"unknown"):j.source_language;
-    await pool.query("UPDATE video_transform_jobs SET transcript_json=$2,source_language=$3,updated_at=now() WHERE id=$1",[id,JSON.stringify({text:String(data.text||""),language:sourceLanguage,chunks}),sourceLanguage]);
-    let translated=[];if(["both","translated"].includes(j.subtitle_mode)&&j.target_language!==sourceLanguage)translated=await translateChunks(chunks,j.target_language);else translated=chunks.map(x=>({...x}));
-    await pool.query("UPDATE video_transform_jobs SET transcript_json=$2,translation_json=$3,source_language=$4,updated_at=now() WHERE id=$1",[id,JSON.stringify({text:String(data.text||""),language:sourceLanguage,chunks}),JSON.stringify(translated),sourceLanguage]);
-   }else if(st.status==="FAILED"||st.status==="CANCELLED")await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(st.error||st.status).slice(0,500)})]);
-  }catch(e){console.error("STUDIO_SUBTITLE_POLL",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
-  r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);j=r.rows[0];
-  let subtitleError=false;try{subtitleError=!!JSON.parse(j.error_json||"{}").subtitle_error}catch{}const ready=j.subtitle_mode==="off"||!!j.transcript_json||subtitleError,complete=!!j.output_object_key&&ready;
-  if(complete&&j.status!=="completed")await pool.query("UPDATE video_transform_jobs SET status='completed',updated_at=now() WHERE id=$1",[id]);
-  r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);j=r.rows[0];
-  const outputUrl=j.output_object_key?"/api/video-studio/jobs/"+id+"/preview":null,downloadUrl=j.output_object_key?"/api/video-studio/jobs/"+id+"/download":null;
-  return{id,status:j.status,style:j.style,quality:j.quality,duration_seconds:Number(j.duration_seconds),subtitle_mode:j.subtitle_mode,source_language:j.source_language,target_language:j.target_language,output_url:outputUrl,download_url:downloadUrl,output_size_bytes:j.output_size_bytes?Number(j.output_size_bytes):null,transcript:j.transcript_json?JSON.parse(j.transcript_json):null,translated_segments:j.translation_json?JSON.parse(j.translation_json):null,error:j.error_json?JSON.parse(j.error_json):null};
- }
- async function subtitles(id) {
-  const r=await pool.query("SELECT subtitle_mode,transcript_json,translation_json FROM video_transform_jobs WHERE id=$1",[id]);
-  if(!r.rowCount)fail("المشروع غير موجود.");
-  return{mode:r.rows[0].subtitle_mode,original:r.rows[0].transcript_json?JSON.parse(r.rows[0].transcript_json):null,translated:r.rows[0].translation_json?JSON.parse(r.rows[0].translation_json):null};
- }
- return {ensureSchema,createUpload,storeUpload,quote,start,poll,subtitles};
+
+export function createVideoStudioService() {
+  return {
+    ensureSchema: disabled,
+    createUpload: disabled,
+    storeUpload: disabled,
+    quote: disabled,
+    start: disabled,
+    poll: disabled,
+    subtitles: disabled
+  };
 }
