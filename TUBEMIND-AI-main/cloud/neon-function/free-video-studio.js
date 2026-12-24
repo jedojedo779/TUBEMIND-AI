@@ -179,7 +179,7 @@ async function loadSpeechModel(){
  const tr=await window.__tubemindTransformers;
  if(!asrPipeline){
   previewStatus("المرحلة 2/4: تحميل نموذج فهم الصوت Whisper…");await yieldToUI();
-  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("نموذج فهم الصوت: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status&&p.status!=="done")previewStatus("تحميل نموذج فهم الصوت: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
  }
  previewStatus("اكتمل تحميل Whisper. جارٍ تجهيز الصوت للتعرف على كلام الفيديو…");await yieldToUI();
  return tr;
@@ -287,62 +287,85 @@ function detectSpeechLanguage(text,choice){
 async function runAutomaticSubtitles(){
  if(!file||autoBusy)return;
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
- $("recognizedText").value="";$("generatedText").value="";
+ $("recognizedText").value="";$("generatedText").value="";translated=[];
  try{
-  previewStatus("المرحلة 1/4: جارٍ استخراج الصوت من الفيديو…");
+  previewStatus("المرحلة 1/5: استخراج الصوت من الفيديو…");await yieldToUI();
   const audio=await extractMono16k(),seconds=audio.length/16000;
-  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). جارٍ تحميل نموذج فهم الصوت…");await yieldToUI();
+  if(!(audio instanceof Float32Array)||audio.length<16000)throw new Error("استخراج الصوت أعاد بيانات غير صالحة أو أقل من ثانية.");
+  let peak=0,sum=0,mean=0;
+  for(let i=0;i<audio.length;i++){mean+=audio[i];}
+  mean/=audio.length;
+  for(let i=0;i<audio.length;i++){const v=audio[i]-mean;peak=Math.max(peak,Math.abs(v));sum+=v*v;}
+  const rms=Math.sqrt(sum/audio.length);
+  previewStatus("تم استخراج "+audio.length.toLocaleString()+" عينة ("+seconds.toFixed(1)+" ثانية). فحص الصوت: RMS "+rms.toFixed(5)+"، قمة "+peak.toFixed(5)+".");await yieldToUI();
+  if(!Number.isFinite(peak)||peak<0.00001||rms<0.000001)throw new Error("الصوت المستخرج شبه صامت. لن نعرض نجاحًا وهميًا. مستوى الصوت RMS="+rms.toFixed(7)+" / Peak="+peak.toFixed(7));
   const tr=await loadSpeechModel();
-  if(!audio.length)throw new Error("لم يتم العثور على صوت قابل للقراءة داخل الفيديو.");
-  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). المرحلة 4/4: Whisper يستمع إلى صوتك ويحوّله إلى نص…");await yieldToUI();
   const sourceChoice=$("speechLang").value,targetCode=$("autoTargetLang").value;
   const whisperLanguages={eng_Latn:"english",arb_Arab:"arabic",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
   const whisperLanguage=whisperLanguages[sourceChoice];
-  previewStatus(whisperLanguage
-   ?"Whisper يستمع إلى الكلام باللغة "+({english:"الإنجليزية",arabic:"العربية",french:"الفرنسية",spanish:"الإسبانية",german:"الألمانية",turkish:"التركية",japanese:"اليابانية"}[whisperLanguage])+"…"
-   :"Whisper يكتشف لغة الكلام تلقائيًا…");await yieldToUI();
+  previewStatus("المرحلة 3/5: Whisper يحلل الصوت ("+(whisperLanguage||"اكتشاف تلقائي")+")…");await yieldToUI();
+  const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
   const asrOptions={chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"};
   if(whisperLanguage)asrOptions.language=whisperLanguage;
-  let speech=await asrPipeline(audio,asrOptions);
-  let recognized=(speech?.text||"").trim();
-  if(!recognized&&!(speech?.chunks||[]).some(c=>(c.text||"").trim())){
-   let peak=0;for(let i=0;i<audio.length;i++)peak=Math.max(peak,Math.abs(audio[i]));
-   if(peak>0.00001&&peak<0.35){
-    const gain=Math.min(20,0.75/peak),boosted=Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x*gain)));
-    previewStatus("الصوت منخفض؛ جارٍ تحسين مستواه وإعادة التعرف عليه تلقائيًا…");await yieldToUI();
-    speech=await asrPipeline(boosted,asrOptions);
-    recognized=(speech?.text||"").trim();
-   }
+  let speech=await asrPipeline(asrInput,asrOptions);
+  const rawChunks=Array.isArray(speech?.chunks)?speech.chunks:[];
+  let recognized=String(speech?.text||"").trim();
+  if(!recognized)recognized=rawChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
+  if(!recognized){
+   previewStatus("لم يُرجع Whisper نصًا في المحاولة الأولى؛ جارٍ إعادة التحليل بعد تحسين مستوى الصوت…");await yieldToUI();
+   speech=await asrPipeline(asrInput,{...asrOptions,chunk_length_s:20,stride_length_s:3});
+   const retryChunks=Array.isArray(speech?.chunks)?speech.chunks:[];
+   recognized=String(speech?.text||"").trim()||retryChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
   }
-  const sourceCode=sourceChoice==="auto"?detectSpeechLanguage(recognized||((speech?.chunks||[]).map(c=>c.text).join(" ")),sourceChoice):sourceChoice;
+  if(!recognized)throw new Error("استخراج الصوت نجح لكن Whisper أعاد نصًا فارغًا. التشخيص: "+audio.length+" عينة، RMS "+rms.toFixed(5)، Peak "+peak.toFixed(5)+". لن نكمل للترجمة قبل ظهور كلام حقيقي.");
   $("recognizedText").value=recognized;
-  let chunks=(speech?.chunks||[]).filter(c=>c.text&&Array.isArray(c.timestamp)&&Number.isFinite(Number(c.timestamp[0])));
-  if(!chunks.length&&recognized)chunks=[{text:recognized,timestamp:[0,seconds]}];
-  if(!chunks.length)throw new Error("Whisper لم يتعرف على كلام. النص المستخرج فارغ. تأكد من اختيار لغة صوتك الصحيحة وأن الصوت واضح وغير منخفض.");
-  if(!recognized)$("recognizedText").value=chunks.map(c=>c.text).join(" ").trim();
-  previewStatus("تم التعرف على الكلام بنجاح: "+chunks.length+" مقطع. جارٍ تجهيز الترجمة…");await yieldToUI();
+  previewStatus("تم استخراج الكلام: "+recognized.length+" حرف. جارٍ تقسيمه وتوقيت المقاطع…");await yieldToUI();
+  const finalRaw=Array.isArray(speech?.chunks)?speech.chunks.filter(c=>String(c?.text||"").trim()):[];
+  let chunks=finalRaw.map((c,i)=>{
+   const ts=Array.isArray(c.timestamp)?c.timestamp:null;
+   let a=ts&&Number.isFinite(Number(ts[0]))?Number(ts[0]):NaN;
+   let b=ts&&Number.isFinite(Number(ts[1]))?Number(ts[1]):NaN;
+   if(!Number.isFinite(a)||a<0)a=NaN;
+   if(!Number.isFinite(b)||b<=a)b=NaN;
+   return{text:String(c.text||"").trim(),start:a,end:b,index:i};
+  });
+  if(!chunks.length)chunks=[{text:recognized,start:0,end:seconds,index:0}];
+  const timed=chunks.filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end));
+  if(timed.length!==chunks.length){
+   const count=chunks.length;
+   chunks=chunks.map((c,i)=>({...c,start:Number.isFinite(c.start)?c.start:seconds*i/count,end:Number.isFinite(c.end)?c.end:seconds*(i+1)/count}));
+  }
+  const sourceCode=sourceChoice==="auto"?detectSpeechLanguage(recognized,"auto"):sourceChoice;
+  previewStatus("المرحلة 4/5: تم التعرف على "+chunks.length+" مقطع. جارٍ تجهيز الترجمة إلى العربية…");await yieldToUI();
   if(sourceCode!==targetCode)await loadTranslationModel(tr);
   const generated=[];
   for(let i=0;i<chunks.length;i++){
-   const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0);
-   let end=Number(c.timestamp[1]);if(!Number.isFinite(end)||end<=start)end=Math.min(seconds,start+Math.max(2,(c.text||"").length/12));
-   const sourceText=(c.text||"").trim();if(!sourceText)continue;
+   const c=chunks[i],start=Math.max(0,Math.min(seconds,Number(c.start)||0));
+   const end=Math.max(start+0.15,Math.min(seconds,Number(c.end)||seconds));
+   const sourceText=c.text;
+   if(!sourceText)continue;
    let translatedText=sourceText;
    if(sourceCode!==targetCode){
     const result=await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
-    translatedText=(result?.[0]?.translation_text||"").trim();
-    if(!translatedText)throw new Error("نموذج الترجمة لم يُرجع نتيجة للمقطع رقم "+(i+1)+".");
+    translatedText=String(result?.[0]?.translation_text||"").trim();
+    if(!translatedText)throw new Error("نموذج الترجمة لم يُرجع نصًا للمقطع "+(i+1)+". النص الأصلي محفوظ في المربع الأول.");
    }
    generated.push({start,end,text:translatedText});
    $("generatedText").value=generated.map(x=>x.text).join("\n");
-   previewStatus("جارٍ إتمام الترجمة: "+(i+1)+" من "+chunks.length+" مقطع…");
-   await yieldToUI();
+   previewStatus("ترجمة المقطع "+(i+1)+" من "+chunks.length+"…");await yieldToUI();
   }
-  if(!generated.length)throw new Error("تم التعرف على الكلام لكن لم يتم تكوين مقاطع ترجمة قابلة للعرض.");
-  translated=generated;$("subtitleMode").value="translated";$("subtitleLang").value=targetCode==="arb_Arab"?"ar":targetCode==="eng_Latn"?"en":targetCode==="fra_Latn"?"fr":targetCode==="spa_Latn"?"es":targetCode==="deu_Latn"?"de":targetCode==="tur_Latn"?"tr":targetCode==="jpn_Jpan"?"ja":"other";
-  showSubs=true;update();previewStatus("اكتملت الترجمة: "+generated.length+" مقطع. شغّل الفيديو وستظهر الترجمة متزامنة مع صوتك، ويمكنك تصديرها مدمجة.");
- }catch(e){console.error(e);previewStatus("فشل: "+(e?.message||String(e)));}
- finally{autoBusy=false;btn.disabled=!file;}
+  if(!generated.length)throw new Error("تم التعرف على الكلام لكن لم يتم إنشاء مقاطع ترجمة قابلة للعرض.");
+  translated=generated;
+  $("subtitleMode").value="translated";
+  $("subtitleLang").value=targetCode==="arb_Arab"?"ar":targetCode==="eng_Latn"?"en":targetCode==="fra_Latn"?"fr":targetCode==="spa_Latn"?"es":targetCode==="deu_Latn"?"de":targetCode==="tur_Latn"?"tr":targetCode==="jpn_Jpan"?"ja":"other";
+  showSubs=true;update();
+  previewStatus("نجحت الترجمة فعليًا: "+generated.length+" مقطع. النص محفوظ في المربعين والترجمة مفعّلة على الفيديو. شغّل الفيديو لمراجعتها.");
+ }catch(e){
+  console.error("TUBEMIND subtitle pipeline failed",e);
+  previewStatus("لم تكتمل الترجمة: "+(e?.message||String(e)));
+ }finally{
+  autoBusy=false;btn.disabled=!file;
+ }
 }
 $("autoTranslateBtn").addEventListener("click",runAutomaticSubtitles);
 
