@@ -173,19 +173,22 @@ $("exportBtn").onclick=async()=>{
 let autoBusy=false,asrPipeline=null,translationPipeline=null;
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
 async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
-async function loadLocalModels(){
- if(!window.__tubemindTransformers){previewStatus("المرحلة 1/5: تحميل مكتبة الذكاء الاصطناعي…");await yieldToUI();window.__tubemindTransformers=import(MODEL_MODULE);}
+async function loadSpeechModel(){
+ previewStatus("المرحلة 1/4: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
+ if(!window.__tubemindTransformers)window.__tubemindTransformers=import(MODEL_MODULE);
  const tr=await window.__tubemindTransformers;
  if(!asrPipeline){
-  previewStatus("المرحلة 2/5: تحميل نموذج فهم الصوت Whisper…");await yieldToUI();
+  previewStatus("المرحلة 2/4: تحميل نموذج فهم الصوت Whisper…");await yieldToUI();
   asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("نموذج فهم الصوت: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
  }
- previewStatus("اكتمل تحميل Whisper. المرحلة 3/5: تحميل نموذج الترجمة (قد يستغرق وقتًا في أول مرة)…");await yieldToUI();
- if(!translationPipeline){
-  translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
- }
- previewStatus("اكتمل تحميل النموذجين. المرحلة 4/5: استخراج صوت الفيديو…");await yieldToUI();
+ previewStatus("اكتمل تحميل Whisper. جارٍ تجهيز الصوت للتعرف على كلام الفيديو…");await yieldToUI();
  return tr;
+}
+async function loadTranslationModel(tr){
+ if(translationPipeline)return;
+ previewStatus("تم استخراج الكلام. الآن المرحلة الأخيرة: تحميل نموذج الترجمة لأول مرة؛ قد يستغرق ذلك بعض الوقت…");await yieldToUI();
+ translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+ previewStatus("اكتمل تحميل نموذج الترجمة. جارٍ ترجمة المقاطع…");await yieldToUI();
 }
 async function extractMono16k(){
  previewStatus("جارٍ تحميل قارئ ملفات الفيديو…");
@@ -247,11 +250,11 @@ async function runAutomaticSubtitles(){
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
  $("recognizedText").value="";$("generatedText").value="";
  try{
-  await loadLocalModels();
-  previewStatus("المرحلة 4/5: جارٍ استخراج صوت الفيديو…");await yieldToUI();
+  const tr=await loadSpeechModel();
+  previewStatus("المرحلة 3/4: جارٍ استخراج صوت الفيديو…");await yieldToUI();
   const audio=await extractMono16k(),seconds=audio.length/16000;
   if(!audio.length)throw new Error("لم يتم العثور على صوت قابل للقراءة داخل الفيديو.");
-  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). المرحلة 5/5: Whisper يستمع إلى صوتك ويحوّله إلى نص…");await yieldToUI();
+  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). المرحلة 4/4: Whisper يستمع إلى صوتك ويحوّله إلى نص…");await yieldToUI();
   const speechLanguages={arb_Arab:"arabic",eng_Latn:"english",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
   const sourceCode=$("speechLang").value,targetCode=$("autoTargetLang").value;
   const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe",language:speechLanguages[sourceCode]||"arabic"});
@@ -261,7 +264,8 @@ async function runAutomaticSubtitles(){
   if(!chunks.length&&recognized)chunks=[{text:recognized,timestamp:[0,seconds]}];
   if(!chunks.length)throw new Error("Whisper لم يتعرف على كلام. النص المستخرج فارغ. تأكد من اختيار لغة صوتك الصحيحة وأن الصوت واضح وغير منخفض.");
   if(!recognized)$("recognizedText").value=chunks.map(c=>c.text).join(" ").trim();
-  previewStatus("تم التعرف على الكلام: "+chunks.length+" مقطع. جارٍ ترجمة الصوت إلى اللغة المختارة…");await yieldToUI();
+  previewStatus("تم التعرف على الكلام بنجاح: "+chunks.length+" مقطع. جارٍ تجهيز الترجمة…");await yieldToUI();
+  if(sourceCode!==targetCode)await loadTranslationModel(tr);
   const generated=[];
   for(let i=0;i<chunks.length;i++){
    const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0);
