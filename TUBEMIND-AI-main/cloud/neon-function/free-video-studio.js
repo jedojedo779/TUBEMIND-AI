@@ -194,11 +194,19 @@ let autoBusy=false,asrPipeline=null,asrBackend="none",translationPipeline=null;
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
 async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
 async function makeAsrPipeline(tr,device){
- previewStatus("تحميل Whisper على "+(device==="webgpu"?"WebGPU":"WASM/CPU")+"…");await yieldToUI();
- return await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{
+ const engine=device==="webgpu"?"WebGPU":"WASM/CPU";
+ previewStatus("تحميل Whisper على "+engine+"…");await yieldToUI();
+ const createPipeline=tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{
   device,
-  progress_callback:p=>{if(p.status&&p.status!=="done")previewStatus("تحميل Whisper ("+device+"): "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));if(p.status==="done")previewStatus("اكتمل تنزيل ملفات Whisper. جارٍ تهيئة المحرك "+device+"…");}
+  progress_callback:p=>{
+   if(p.status&&p.status!=="done")previewStatus("تحميل Whisper ("+device+"): "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));
+   if(p.status==="done")previewStatus("اكتمل تنزيل ملفات Whisper. جارٍ تهيئة محرك "+engine+"…");
+  }
  });
+ let watchdog;
+ try{
+  return await Promise.race([createPipeline,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(new Error("انتهت مهلة تهيئة "+engine+" بعد 120 ثانية. لم يبدأ Whisper. تحقق من تحميل ملفات ONNX/WASM أو جرّب متصفح Chrome/Edge محدثًا.")),120000);})]);
+ }finally{clearTimeout(watchdog);}
 }
 async function loadSpeechModel(){
  previewStatus("المرحلة 1/5: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
@@ -211,8 +219,16 @@ async function loadSpeechModel(){
    catch(e){webgpuError=e;console.warn("WebGPU Whisper unavailable; falling back to WASM",e);asrPipeline=null;}
   }
   if(!asrPipeline){
-   previewStatus("تعذر استخدام WebGPU"+(webgpuError?": "+(webgpuError.message||webgpuError):"")+". سيتم استخدام WASM/CPU كبديل…");await yieldToUI();
-   asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";
+   const wasm=tr.env?.backends?.onnx?.wasm;
+   if(!wasm)throw new Error("إصدار مكتبة Transformers لا يتيح إعداد محرك WASM المطلوب.");
+   // Transformers.js 2.17.2 bundles ONNX Runtime Web 1.14.0.
+   // Pin matching WASM assets and force single-thread mode for browsers without cross-origin isolation.
+   wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/";
+   wasm.numThreads=1;
+   wasm.proxy=false;
+   previewStatus("تهيئة WASM/CPU بإعداد متوافق مع المتصفح (خيط واحد)…");await yieldToUI();
+   try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";}
+   catch(e){throw new Error("تعذر تهيئة Whisper على WASM/CPU: "+(e?.message||String(e))+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));}
   }
  }
  previewStatus("تم تجهيز Whisper باستخدام "+asrBackend+". جارٍ بدء تحليل الصوت…");await yieldToUI();
