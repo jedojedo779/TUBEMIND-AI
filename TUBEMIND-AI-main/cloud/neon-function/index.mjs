@@ -431,7 +431,7 @@ async function handle(req){
  if(method==="GET"&&studioStatus){return reply(await videoStudio.poll(studioStatus[1]))}
  const studioSubtitles=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})\/subtitles$/);
  if(method==="GET"&&studioSubtitles){return reply(await videoStudio.subtitles(studioSubtitles[1]))}
-\n const videoQuoteMatch=path.match(/^\/api\/jobs\/([a-f0-9]{32})\/media\/video-quote$/);
+ const videoQuoteMatch=path.match(/^\/api\/jobs\/([a-f0-9]{32})\/media\/video-quote$/);
  if(method==="GET"&&videoQuoteMatch){return reply(await createVideoQuote(videoQuoteMatch[1]))}
  const videoStartMatch=path.match(/^\/api\/jobs\/([a-f0-9]{32})\/media\/video-start$/);
  if(method==="POST"&&videoStartMatch){const d=await body(req);return reply(await startPaidVideoGeneration(videoStartMatch[1],d.quote_token,d.accepted_total_usd),202)}
