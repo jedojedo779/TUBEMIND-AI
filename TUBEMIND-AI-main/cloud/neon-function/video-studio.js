@@ -122,6 +122,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
  }
  async function poll(id) {
   let r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);if(!r.rowCount)fail("المشروع غير موجود.");let j=r.rows[0];
+  if(j.status==="submitting"&&Date.now()-new Date(j.updated_at).getTime()>600000){await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:"Provider submission did not finish; no automatic resubmission was attempted."})]);return{id,status:"failed",error:{message:"انتهت مهلة إرسال طلب التحويل؛ لم نعد إرساله تلقائيًا لتجنب خصم مكرر."}}}
   if(j.fal_request_id&&["processing","transcribing"].includes(j.status))try{
    const st=await falRequest("https://queue.fal.run/"+VIDEO_STUDIO_ENDPOINT+"/requests/"+encodeURIComponent(j.fal_request_id)+"/status",{method:"GET",headers:{}});
    if(st.status==="COMPLETED"){
