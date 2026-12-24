@@ -4,7 +4,7 @@ TUBEMIND AI is being redesigned as a private AI video-to-video studio.
 
 ## Video studio
 
-Open the integrated studio at `/video-studio` after signing in with the existing owner account.
+The integrated studio is the primary app at `/` (also available at `/video-studio`) after signing in with the existing owner account. The previous content-production dashboard remains at `/legacy`.
 
 - Upload an existing MP4, MOV, or WebM video to private Neon Object Storage.
 - Transform the source video with Kling 4.0 Video-to-Video using Anime, 3D Animation, Cartoon, Cinematic, or Realistic instructions.
