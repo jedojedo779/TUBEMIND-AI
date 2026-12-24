@@ -42,12 +42,12 @@ test("the free studio has no paid provider or cloud storage dependency", () => {
 });
 
 test("the UI clearly discloses output and quality limitations", () => {
-  for (const token of ["WebM", "4K", "لا يتم إنشاء تفريغ صوتي أو ترجمة آلية", "لا يضيف تفاصيل حقيقية"]) {
+  for (const token of ["WebM", "4K", "إنشاء الترجمة تلقائيًا", "لا يضيف تفاصيل حقيقية"]) {
     assert.ok(freeModule.includes(token));
   }
 });
 
-test("embedded browser JavaScript parses successfully", () => {
+test("automatic local speech recognition and translation are wired into the studio", () => {\n  for (const token of ["automatic-speech-recognition", "Xenova/whisper-tiny", "Xenova/nllb-200-distilled-600M", "autoTranslateBtn", "speechLang", "autoTargetLang", "translated=generated"]) {\n    assert.ok(freeModule.includes(token), "missing automatic translation feature: " + token);\n  }\n});\n\ntest("embedded browser JavaScript parses successfully", () => {
   const start = freeModule.indexOf("<script>") + "<script>".length;
   const end = freeModule.indexOf("</script>", start);
   assert.ok(start >= "<script>".length && end > start, "browser script block exists");
