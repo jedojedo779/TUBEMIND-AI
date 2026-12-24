@@ -97,8 +97,15 @@ function loop(){if(video.readyState>=2){draw(ctx,true);}raf=requestAnimationFram
 function update(){if(!file)return;draw(ctx,true);}
 $("styles").addEventListener("click",e=>{const b=e.target.closest("[data-style]");if(!b)return;style=b.dataset.style;document.querySelectorAll("#styles .chip").forEach(x=>x.classList.toggle("active",x===b));update();});
 $("videoFile").addEventListener("change",()=>{file=$("videoFile").files[0];if(!file)return;if(outputUrl)URL.revokeObjectURL(outputUrl);video.src=URL.createObjectURL(file);video.load();$("empty").classList.add("hidden");$("status").textContent="تم اختيار الفيديو. المعالجة ستتم محليًا على جهازك.";});
-video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;$("videoMeta").textContent=w+"×"+h+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();});
-$("playBtn").onclick=()=>video.paused?video.play():video.pause();
+function previewStatus(message){$("status").textContent=message;}
+function mediaError(){const e=video.error;const details=e?("رمز الخطأ "+e.code+(e.message?" — "+e.message:"")):"تعذر فك ترميز الفيديو";previewStatus("تعذر تشغيل الفيديو داخل المتصفح: "+details+". جرّب حفظه بصيغة MP4 بترميز H.264 ثم أعد اختياره.");}
+video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;$("videoMeta").textContent=w+"×"+h+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
+video.addEventListener("loadeddata",()=>{try{draw(ctx,true);previewStatus("الفيديو جاهز للمعاينة.");}catch(e){mediaError();}});
+video.addEventListener("canplay",()=>{try{draw(ctx,true);}catch(e){mediaError();}});
+video.addEventListener("playing",()=>previewStatus("الفيديو يعمل — المعاينة مباشرة على جهازك."));
+video.addEventListener("waiting",()=>previewStatus("المتصفح يجهّز إطارات الفيديو…"));
+video.addEventListener("error",mediaError);
+$("playBtn").onclick=async()=>{if(video.paused){try{await video.play();}catch(e){previewStatus("المتصفح رفض تشغيل الفيديو: "+(e?.message||"خطأ غير معروف")+". قد يكون ترميز الملف غير مدعوم.");}}else video.pause();};
 ["resolution","strength","subtitleMode","subtitleSize","subtitleColor"].forEach(id=>$(id).addEventListener("change",update));
 $("originalSubs").addEventListener("change",()=>readSub($("originalSubs"),"original").then(update));
 $("translatedSubs").addEventListener("change",()=>readSub($("translatedSubs"),"translated").then(update));
