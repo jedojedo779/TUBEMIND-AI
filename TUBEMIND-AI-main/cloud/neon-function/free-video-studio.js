@@ -214,10 +214,8 @@ async function extractMono16k(){
    const decoded=await audioContext.decodeAudioData(await blob.arrayBuffer());
    const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
    const source=offline.createBufferSource();source.buffer=decoded;
-   const gain=offline.createGain();gain.gain.value=1/decoded.numberOfChannels;
-   for(let i=0;i<decoded.numberOfChannels;i++){const splitter=offline.createChannelSplitter(decoded.numberOfChannels);source.connect(splitter);splitter.connect(gain,i);break;}
-   if(decoded.numberOfChannels===1){source.disconnect();source.connect(gain);}
-   gain.connect(offline.destination);source.start(0);
+   // Connecting a multichannel source to a mono destination performs standard downmixing.
+   source.connect(offline.destination);source.start(0);
    const rendered=await offline.startRendering();return rendered.getChannelData(0);
   }finally{await audioContext.close().catch(()=>{});}
  }finally{
