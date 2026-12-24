@@ -178,15 +178,53 @@ async function loadLocalModels(){
  return tr;
 }
 async function extractMono16k(){
- const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error("المتصفح لا يدعم معالجة الصوت.");
- const audioContext=new AC();try{
-  const buffer=await file.arrayBuffer();const decoded=await audioContext.decodeAudioData(buffer);
-  const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
-  const source=offline.createBufferSource();source.buffer=decoded;
-  const channels=decoded.numberOfChannels;
-  if(channels>1){const merger=offline.createChannelMerger(1);const splitter=offline.createChannelSplitter(channels);source.connect(splitter);const gain=offline.createGain();gain.gain.value=1/channels;for(let i=0;i<channels;i++)splitter.connect(gain,i);gain.connect(offline.destination);}else source.connect(offline.destination);
-  source.start(0);const rendered=await offline.startRendering();return rendered.getChannelData(0);
- }finally{await audioContext.close().catch(()=>{});}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw new Error("المتصفح لا يدعم معالجة الصوت.");
+ const capture=video.captureStream||video.mozCaptureStream;
+ if(!capture||!window.MediaRecorder)throw new Error("المتصفح لا يدعم استخراج الصوت من الفيديو. استخدم Chrome أو Edge محدثًا.");
+ const originalTime=video.currentTime||0,wasPaused=video.paused;
+ const stream=capture.call(video),tracks=stream.getAudioTracks();
+ if(!tracks.length){stream.getTracks().forEach(t=>t.stop());throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");}
+ const audioStream=new MediaStream(tracks);
+ const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(x=>MediaRecorder.isTypeSupported(x));
+ if(!mime){stream.getTracks().forEach(t=>t.stop());throw new Error("المتصفح لا يدعم تسجيل الصوت المؤقت لاستخراجه.");}
+ const recorder=new MediaRecorder(audioStream,{mimeType:mime}),parts=[];
+ const recorded=new Promise((resolve,reject)=>{
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
+  recorder.onerror=()=>reject(new Error("حدث خطأ أثناء التقاط صوت الفيديو."));
+  recorder.onstop=()=>resolve(new Blob(parts,{type:mime}));
+ });
+ try{
+  if(video.readyState<2)await new Promise((resolve,reject)=>{video.addEventListener("loadeddata",resolve,{once:true});video.addEventListener("error",()=>reject(new Error("تعذر قراءة الفيديو.")),{once:true});});
+  video.pause();video.currentTime=0;
+  await new Promise((resolve,reject)=>{if(video.readyState>=1)resolve();else{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",()=>reject(new Error("تعذر قراءة بيانات الفيديو.")),{once:true});}});
+  previewStatus("جارٍ التقاط الصوت من الفيديو. سيعمل الفيديو مرة واحدة أثناء التحليل…");
+  recorder.start(1000);
+  const ended=new Promise((resolve,reject)=>{
+   video.addEventListener("ended",resolve,{once:true});
+   video.addEventListener("error",()=>reject(new Error("توقف الفيديو أثناء استخراج الصوت.")),{once:true});
+  });
+  await video.play();
+  await ended;
+  if(recorder.state!=="inactive")recorder.stop();
+  const blob=await recorded;
+  if(!blob.size)throw new Error("لم يتم التقاط صوت. تأكد أن الفيديو يحتوي على صوت.");
+  const audioContext=new AC();
+  try{
+   const decoded=await audioContext.decodeAudioData(await blob.arrayBuffer());
+   const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
+   const source=offline.createBufferSource();source.buffer=decoded;
+   const gain=offline.createGain();gain.gain.value=1/decoded.numberOfChannels;
+   for(let i=0;i<decoded.numberOfChannels;i++){const splitter=offline.createChannelSplitter(decoded.numberOfChannels);source.connect(splitter);splitter.connect(gain,i);break;}
+   if(decoded.numberOfChannels===1){source.disconnect();source.connect(gain);}
+   gain.connect(offline.destination);source.start(0);
+   const rendered=await offline.startRendering();return rendered.getChannelData(0);
+  }finally{await audioContext.close().catch(()=>{});}
+ }finally{
+  if(recorder.state!=="inactive")recorder.stop();
+  stream.getTracks().forEach(t=>t.stop());
+  try{video.pause();video.currentTime=Math.min(originalTime,video.duration||originalTime);if(!wasPaused)await video.play();}catch{}
+ }
 }
 function nllbLang(code){return code;}
 async function runAutomaticSubtitles(){
