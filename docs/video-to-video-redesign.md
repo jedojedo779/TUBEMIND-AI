@@ -1,46 +1,72 @@
-# TUBEMIND AI — Video-to-Video redesign
+# TUBEMIND AI — Video-to-Video Studio
 
 ## Product direction
 
-Replace the old AI content-production dashboard as the primary product with a private video-to-video studio. The user uploads an existing clip, chooses a visual treatment, chooses output quality, and configures speech transcription and subtitles. The original source project is preserved in branch backup/original-2026-12-24.
+The primary product is a private AI video-to-video studio. The user uploads an existing clip, chooses a visual treatment, chooses output quality, and configures speech transcription and subtitles. The untouched original source project remains in `backup/original-2026-12-24`.
 
-## User workflow
+## Implemented in this branch
 
-1. Upload MP4, MOV, or WebM video.
-2. Select Anime, 3D Animation, Cartoon, Cinematic, or Realistic treatment; optionally add a prompt.
-3. Select 1080p or 4K only when the selected provider supports it.
-4. Transcribe original speech with automatic source-language detection or an explicit language.
-5. Offer original captions, translated captions, both, or no captions. The translated language is user-selectable.
-6. Let the user hide captions and choose font size, color, and placement.
-7. Render a downloadable MP4 and retain a separate subtitle file (SRT/VTT) when captions are enabled.
+- Authenticated studio page at `/video-studio` in the Neon Function.
+- Owner-session and CSRF protected upload, quote, start, status, and subtitle API routes.
+- Streaming upload into private Neon Object Storage; the browser does not receive provider credentials.
+- Kling 4.0 Video-to-Video Edit queue integration using the uploaded source clip as the base video.
+- Anime, 3D animation, cartoon, cinematic, and realistic style prompts.
+- Native 1080p and 4K model selection.
+- Price confirmation before submitting paid generation.
+- Original audio preservation requested from the model.
+- Whisper v3/Wizper transcription with timestamped segments and language detection.
+- Cloudflare Workers AI translation while preserving segment ordering and timestamps.
+- Original, translated, bilingual, and no-subtitle modes; browser captions and VTT export.
+- Private output storage and short-lived signed download URLs.
+- fal request-payload storage disabled and one-hour CDN output lifecycle requested.
 
-## Important implementation boundary
+## Provider constraints and pricing
 
-The new interface prototype is in video-studio/index.html. It supports local video preview and interactive selection controls. It deliberately does not claim to perform cloud transformation yet. The existing cloud workflow is text-to-video (Kling via fal.ai) and browser-side final assembly; it is not an upload-and-transform pipeline.
+The selected endpoint is `kling/v4/video-to-video/edit`. Its published constraints are:
+- Input duration: 3–30 seconds.
+- Input dimensions: at least 700×700, at most 4553×4553.
+- Aspect ratio: 0.4–2.5.
+- Input file size: up to 300 MB.
+- Output: 720p, 1080p, or native 4K; this product exposes 1080p and 4K.
 
-## Required backend work
+Published rates are USD $0.141 per billable second at 1080p and $0.329 per billable second at 4K. Billable seconds are input plus output duration, with a minimum of twice output duration. The current quote assumes output duration equals input duration and uses twice the input duration as a conservative estimate. The user must approve the estimate before the paid queue request is submitted. Provider billing can differ if actual output duration differs.
 
-- Add authenticated upload sessions and multipart/resumable upload to Neon Object Storage; do not buffer large video files in a single request. Enforce file-size, duration, MIME/container, and ownership limits.
-- Add a provider adapter for a real video-to-video model. Do not reuse the current text-to-video request as if it accepted source video. Verify endpoint, request schema, supported duration/aspect ratio, output resolutions, and pricing against the selected provider's current API documentation.
-- Add explicit cost quotation and owner confirmation before any paid generation. Never start paid inference from a page load or background poll.
-- Add speech-to-text with word/segment timestamps and source-language detection; translate segments to the selected target language while preserving timing.
-- Keep source subtitles and translated subtitles as separate tracks. Support both, original, translated, and off; hide/show is a display/export choice. Burn captions only when explicitly requested; otherwise provide selectable subtitle tracks and SRT/VTT downloads.
-- Composite captions with a Unicode-capable font and RTL shaping for Arabic. Test Arabic, mixed Arabic/English, punctuation, and long lines.
-- Render/encode at a resolution actually returned by the provider. Do not upscale and label it 4K unless a real upscaler is run and disclosed.
-- Add job status, retry-safe provider polling, cancellation where supported, storage cleanup/retention, and progress reporting.
-- Preserve authentication, CSRF checks, private object storage, signed/owner-scoped downloads, and secret-free logs.
+## Server configuration required
 
-## Required deployment configuration
+- Neon PostgreSQL and private Object Storage environment already used by the existing function.
+- `FAL_KEY` with access to Kling 4.0 Video-to-Video Edit and `fal-ai/wizper`.
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with access to the configured Workers AI model for translated captions.
+- Existing owner login and session secrets.
 
-The backend must not invent credentials. Configure the video provider secret (for example FAL_KEY if fal.ai is selected), and a transcription/translation provider only after API contracts and costs have been verified. Existing FAL_KEY is used by the current text-to-video path; it does not by itself prove that a video-to-video endpoint is enabled.
+No secrets are stored in the browser or committed to the repository. If Workers AI is not configured, the server refuses paid jobs that request translated or bilingual captions before submitting the generation request. Original-only captions require fal transcription but not the translation model.
 
-## Acceptance criteria
+## Subtitle behavior
 
-- Upload and preview a real video without exposing it publicly.
-- A provider-backed video-to-video job transforms the uploaded source rather than generating unrelated text-to-video footage.
-- The user sees an exact price estimate and explicitly approves it before paid processing.
-- Automatic transcription detects or allows selecting the source language.
-- Translation language is selectable; original, translated, both, and no-subtitle modes work.
-- Hiding subtitles produces an export without burned-in captions.
-- 1080p/4K labels match actual output metadata.
-- Tests cover authentication, upload limits, ownership, failed jobs, duplicate requests, subtitle timing, Arabic RTL rendering, and final media metadata.
+Whisper segments are stored with their start/end timestamps. Original and translated segments remain separate. The studio combines them into bilingual cues when the user selects both. The video preview uses a WebVTT caption track; the user can hide captions and download a separate VTT file. Captions are not burned into the pixels of the MP4 in this milestone, so the original output remains clean and can be played without subtitles.
+
+## Important limitations
+
+- The current model only accepts 3–30 second clips; longer videos are rejected rather than silently truncated. A future milestone can split long source videos into scenes, render them, and stitch them with verified audio continuity.
+- Kling may alter fine details while transforming the clip; visual identity and exact frame continuity are model-dependent.
+- Browser caption appearance controls depend on browser WebVTT support. A server-side subtitle burn-in pipeline is not included yet.
+- A successful GitHub commit does not mean the Neon Function has deployed. Deployment and end-to-end inference require the repository's deployment workflow and configured secrets.
+- Paid model inference has not been executed from this development environment because no provider credentials or user video were supplied here.
+
+## Acceptance criteria for production rollout
+
+1. Verify login, CSRF protection, upload ownership, file size/type limits, and private object storage.
+2. Run a 3–30 second sample through Kling at 1080p and 4K and verify returned MP4 metadata.
+3. Verify Whisper transcription, auto-detected source language, and timestamped chunks.
+4. Verify translation into Arabic and English with the same segment count and preserved timing.
+5. Verify original-only, translated-only, bilingual, and no-subtitle modes.
+6. Verify hide/show behavior and VTT download in supported browsers.
+7. Verify actual provider billing against the quote and test failed/cancelled queue states.
+8. Verify cleanup/retention and ensure signed URLs expire.
+
+## Rollout
+
+Development branch: `feature/video-to-video-studio`.
+
+Backup branch: `backup/original-2026-12-24`.
+
+The existing `main` branch is not modified until integration checks and deployment configuration are verified.
