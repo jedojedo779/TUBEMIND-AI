@@ -17,6 +17,7 @@ jobs:
       - name: Check server JavaScript syntax
         run: |
           node --check TUBEMIND-AI-main/cloud/neon-function/index.mjs
+          node --check TUBEMIND-AI-main/cloud/neon-function/free-video-studio.js
           node --check TUBEMIND-AI-main/cloud/neon-function/video-studio.js
       - name: Run video studio contract tests
         run: node --test TUBEMIND-AI-main/tests/video-studio-contract.test.mjs
