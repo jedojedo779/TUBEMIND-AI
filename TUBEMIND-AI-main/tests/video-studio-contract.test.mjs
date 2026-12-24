@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const root = new URL("../", import.meta.url);
 const index = await readFile(new URL("cloud/neon-function/index.mjs", root), "utf8");
 const service = await readFile(new URL("cloud/neon-function/video-studio.js", root), "utf8");
-const page = await readFile(new URL("video-studio/index.html", root), "utf8");
+const page = await readFile(new URL("../../video-studio/index.html", import.meta.url), "utf8");
 
 test("Neon function wires authenticated video studio routes", () => {
   assert.ok(index.includes("createVideoStudioService"));
