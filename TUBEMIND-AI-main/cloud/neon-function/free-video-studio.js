@@ -78,7 +78,7 @@ function activeLines(){
 }
 function draw(target,withEffects=true){
  if(!video.videoWidth||!video.videoHeight)return;
- const w=target.width,h=target.height,eff=styles[style]||styles.original,filter=withEffects?effectFilter():"none",strength={soft:.65,medium:1,strong:1.35}[$("strength").value]||1,pixel=1-(1-eff.pixel)*strength;
+ const w=target.canvas.width,h=target.canvas.height,eff=styles[style]||styles.original,filter=withEffects?effectFilter():"none",strength={soft:.65,medium:1,strong:1.35}[$("strength").value]||1,pixel=1-(1-eff.pixel)*strength;
  target.save();target.clearRect(0,0,w,h);
  const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale,dx=(w-dw)/2,dy=(h-dh)/2;
  target.filter=filter;
