@@ -25,7 +25,7 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <main><section class="intro"><h2>استوديو الفيديو المجاني</h2><p>أضف لمسات بصرية لفيديوك، حمّل الترجمة، وصدّر النتيجة مباشرة من جهازك.</p></section>
 <div class="layout">
 <section class="panel"><h3>١. الفيديو الأصلي</h3>
-<div class="upload" id="videoDropZone"><strong>＋ اختر فيديو من جهازك</strong><small>MP4 / MOV / WebM وأي صيغة فيديو يدعمها المتصفح — المعالجة محلية</small><div style="margin-top:12px"><button type="button" class="secondary" id="chooseVideoBtn">استعراض ملفات الجهاز</button></div><small id="filePickHint" aria-live="polite">اضغط الزر لاختيار ملف، أو اسحب الفيديو وأفلته هنا</small></div>
+<div class="upload" id="videoDropZone"><strong>＋ اختر فيديو من جهازك</strong><small>MP4 / MOV / WebM وأي صيغة فيديو يدعمها المتصفح — لا يتم رفع الفيديو إلى أي خادم، والمعالجة محلية</small><div style="margin-top:12px"><button type="button" class="secondary" id="chooseVideoBtn">استعراض ملفات الجهاز</button></div><small id="filePickHint" aria-live="polite">اضغط الزر لاختيار ملف، أو اسحب الفيديو وأفلته هنا</small></div>
 <input id="videoFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
 <div class="preview"><div class="empty" id="empty">ستظهر معاينة الفيديو هنا</div><video id="sourceVideo" playsinline crossorigin="anonymous"></video><canvas id="previewCanvas"></canvas></div>
 <div class="row" style="margin-top:10px"><button class="secondary" id="playBtn" disabled>تشغيل / إيقاف</button><span class="muted" id="videoMeta">لم يتم اختيار فيديو</span></div>
@@ -337,7 +337,7 @@ async function runAutomaticSubtitles(){
    const retryChunks=Array.isArray(speech?.chunks)?speech.chunks:[];
    recognized=String(speech?.text||"").trim()||retryChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
   }
-  if(!recognized)throw new Error("استخراج الصوت نجح لكن Whisper أعاد نصًا فارغًا. التشخيص: "+audio.length+" عينة، RMS "+rms.toFixed(5)، Peak "+peak.toFixed(5)+". لن نكمل للترجمة قبل ظهور كلام حقيقي.");
+  if(!recognized)throw new Error("استخراج الصوت نجح لكن Whisper أعاد نصًا فارغًا. التشخيص: "+audio.length+" عينة، RMS "+rms.toFixed(5)+", Peak "+peak.toFixed(5)+". لن نكمل للترجمة قبل ظهور كلام حقيقي.");
   $("recognizedText").value=recognized;
   previewStatus("تم استخراج الكلام: "+recognized.length+" حرف. جارٍ تقسيمه وتوقيت المقاطع…");await yieldToUI();
   const finalRaw=Array.isArray(speech?.chunks)?speech.chunks.filter(c=>String(c?.text||"").trim()):[];
