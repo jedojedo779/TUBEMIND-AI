@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { Script } from "node:vm";
 
 const root = new URL("../", import.meta.url);
 const index = await readFile(new URL("cloud/neon-function/index.mjs", root), "utf8");
@@ -44,4 +45,10 @@ test("the UI clearly discloses output and quality limitations", () => {
   for (const token of ["WebM", "4K", "لا يتم إنشاء تفريغ صوتي أو ترجمة آلية", "لا يضيف تفاصيل حقيقية"]) {
     assert.ok(freeModule.includes(token));
   }
+});
+
+test("embedded browser JavaScript parses successfully", () => {
+  const match = freeModule.match(/<script>([\\s\\S]*?)<\\/script>/);
+  assert.ok(match, "browser script block exists");
+  assert.doesNotThrow(() => new Script(match[1]));
 });
