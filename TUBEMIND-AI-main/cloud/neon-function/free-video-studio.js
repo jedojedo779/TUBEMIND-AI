@@ -190,19 +190,45 @@ $("exportBtn").onclick=async()=>{
  try{video.currentTime=0;await video.play();render();recorder.start(1000);video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};}catch(e){recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;}
 };
 
-let autoBusy=false,asrPipeline=null,translationPipeline=null;
+let autoBusy=false,asrPipeline=null,asrBackend="none",translationPipeline=null;
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
 async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
+async function makeAsrPipeline(tr,device){
+ previewStatus("تحميل Whisper على "+(device==="webgpu"?"WebGPU":"WASM/CPU")+"…");await yieldToUI();
+ return await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{
+  device,
+  progress_callback:p=>{if(p.status&&p.status!=="done")previewStatus("تحميل Whisper ("+device+"): "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));if(p.status==="done")previewStatus("اكتمل تنزيل ملفات Whisper. جارٍ تهيئة المحرك "+device+"…");}
+ });
+}
 async function loadSpeechModel(){
- previewStatus("المرحلة 1/4: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
+ previewStatus("المرحلة 1/5: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
  if(!window.__tubemindTransformers)window.__tubemindTransformers=import(MODEL_MODULE);
  const tr=await window.__tubemindTransformers;
  if(!asrPipeline){
-  previewStatus("المرحلة 2/4: تحميل نموذج فهم الصوت Whisper…");await yieldToUI();
-  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status&&p.status!=="done")previewStatus("تحميل نموذج فهم الصوت: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+  let webgpuError=null;
+  if(navigator.gpu){
+   try{asrPipeline=await makeAsrPipeline(tr,"webgpu");asrBackend="webgpu";}
+   catch(e){webgpuError=e;console.warn("WebGPU Whisper unavailable; falling back to WASM",e);asrPipeline=null;}
+  }
+  if(!asrPipeline){
+   previewStatus("تعذر استخدام WebGPU"+(webgpuError?": "+(webgpuError.message||webgpuError):"")+". سيتم استخدام WASM/CPU كبديل…");await yieldToUI();
+   asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";
+  }
  }
- previewStatus("اكتمل تحميل Whisper. جارٍ تجهيز الصوت للتعرف على كلام الفيديو…");await yieldToUI();
+ previewStatus("تم تجهيز Whisper باستخدام "+asrBackend+". جارٍ بدء تحليل الصوت…");await yieldToUI();
  return tr;
+}
+async function transcribeWithFallback(tr,audio,options){
+ if(!asrPipeline)throw new Error("محرك التعرف على الكلام غير جاهز.");
+ try{return await asrPipeline(audio,options);}
+ catch(firstError){
+  if(asrBackend!=="webgpu")throw firstError;
+  console.warn("WebGPU inference failed; retrying with WASM",firstError);
+  previewStatus("تعثر تحليل الصوت على WebGPU؛ إعادة تشغيل Whisper باستخدام WASM/CPU…");await yieldToUI();
+  asrPipeline=null;asrBackend="none";
+  asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";
+  return await asrPipeline(audio,options);
+ }
 }
 async function loadTranslationModel(tr){
  if(translationPipeline)return;
@@ -331,13 +357,13 @@ async function runAutomaticSubtitles(){
   for(let n=0;n<totalSegments;n++){
    const offset=n*20,segment=asrInput.slice(n*segmentSamples,Math.min((n+1)*segmentSamples,asrInput.length));
    previewStatus("Whisper: تحليل المقطع "+(n+1)+" من "+totalSegments+" ("+Math.min(seconds,offset+segment.length/16000).toFixed(1)+" / "+seconds.toFixed(1)+" ثانية)…");await yieldToUI();
-   let result=await asrPipeline(segment,asrOptions);
+   let result=await transcribeWithFallback(tr,segment,asrOptions);
    let partText=String(result?.text||"").trim();
    let partChunks=Array.isArray(result?.chunks)?result.chunks:[];
    if(!partText)partText=partChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
    if(!partText){
     previewStatus("Whisper لم يقرأ المقطع "+(n+1)+"؛ إعادة المحاولة مرة واحدة…");await yieldToUI();
-    result=await asrPipeline(segment,{...asrOptions,chunk_length_s:20,stride_length_s:3});
+    result=await transcribeWithFallback(tr,segment,{...asrOptions,chunk_length_s:20,stride_length_s:3});
     partText=String(result?.text||"").trim();
     partChunks=Array.isArray(result?.chunks)?result.chunks:[];
     if(!partText)partText=partChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
