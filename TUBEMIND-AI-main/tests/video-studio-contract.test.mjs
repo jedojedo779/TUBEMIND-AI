@@ -8,42 +8,43 @@ const service = await readFile(new URL("cloud/neon-function/video-studio.js", ro
 const page = await readFile(new URL("video-studio/index.html", root), "utf8");
 
 test("Neon function wires authenticated video studio routes", () => {
-  assert.match(index, /createVideoStudioService/);
-  assert.match(index, /path==="\\/video-studio"/);
-  assert.match(index, /studioUploadContent/);
-  assert.match(index, /videoStudio\\.poll\\(item\\.id\\)/);
-  assert.match(index, /\["POST","PUT"\]/);
+  assert.ok(index.includes("createVideoStudioService"));
+  assert.ok(index.includes('path==="/video-studio"'));
+  assert.ok(index.includes("studioUploadContent"));
+  assert.ok(index.includes("videoStudio.poll(item.id)"));
+  assert.ok(index.includes('["POST","PUT"]'));
 });
 
-test("video-to-video provider and actual output resolutions are configured", () => {
-  assert.match(service, /kling\\/v4\\/video-to-video\\/edit/);
-  assert.match(service, /resolution:q\\.quality===\"4k\"\\?\\"4k\\":\\"1080p\\"/);
-  assert.match(service, /keep_audio:true/);
-  assert.match(service, /output\\.mp4/);
+test("video-to-video provider and output resolutions are configured", () => {
+  assert.ok(service.includes("kling/v4/video-to-video/edit"));
+  assert.ok(service.includes('resolution:q.quality==="4k"?"4k":"1080p"'));
+  assert.ok(service.includes("keep_audio:true"));
+  assert.ok(service.includes("output.mp4"));
 });
 
 test("provider constraints and explicit cost confirmation are enforced", () => {
-  assert.match(service, /duration<3\\|\\|duration>30\\.05/);
-  assert.match(service, /width<700\\|\\|height<700/);
-  assert.match(service, /300\\*1024\\*1024/);
-  assert.match(service, /0\\.141/);
-  assert.match(service, /0\\.329/);
-  assert.match(service, /Number\\(accepted\\)-q\\.total/);
+  assert.ok(service.includes("duration<3||duration>30.05"));
+  assert.ok(service.includes("width<700||height<700"));
+  assert.ok(service.includes("300*1024*1024"));
+  assert.ok(service.includes("0.141"));
+  assert.ok(service.includes("0.329"));
+  assert.ok(service.includes("Number(accepted)-q.total"));
 });
 
 test("subtitle modes, timestamped transcription, and selected-language translation exist", () => {
   for (const mode of ["both", "original", "translated", "off"]) assert.ok(service.includes('"'+mode+'"'));
-  assert.match(service, /fal-ai\\/wizper/);
-  assert.match(service, /timestamp/);
-  assert.match(service, /subtitle_translator/);
-  assert.match(service, /target_language/);
+  assert.ok(service.includes("fal-ai/wizper"));
+  assert.ok(service.includes("timestamp"));
+  assert.ok(service.includes("subtitle_translator"));
+  assert.ok(service.includes("target_language"));
 });
 
 test("studio interface exposes upload, styles, resolution, language and hide controls", () => {
   for (const label of ["Anime", "3D Animation", "Cartoon", "Cinematic", "Realistic", "4K Native"]) assert.ok(page.includes(label));
-  assert.match(page, /showSubs/);
-  assert.match(page, /tubemindVideoStudioJob/);
-  assert.match(page, /targetLang/);
-  assert.match(page, /تنزيل الترجمة VTT/);
-  assert.doesNotMatch(page, /FAL_KEY|CLOUDFLARE_API_TOKEN/);
+  assert.ok(page.includes("showSubs"));
+  assert.ok(page.includes("tubemindVideoStudioJob"));
+  assert.ok(page.includes("targetLang"));
+  assert.ok(page.includes("تنزيل الترجمة VTT"));
+  assert.ok(!page.includes("FAL_KEY"));
+  assert.ok(!page.includes("CLOUDFLARE_API_TOKEN"));
 });
