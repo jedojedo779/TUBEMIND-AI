@@ -43,9 +43,11 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="fields"><div class="field"><label for="subtitleColor">لون الترجمة</label><select id="subtitleColor"><option value="#ffffff">أبيض</option><option value="#ffe66d">أصفر</option><option value="#8deaff">سماوي</option></select></div><div class="field"><label for="subtitleLang">لغة الملف المترجم</label><select id="subtitleLang"><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="other">لغة أخرى</option></select></div></div>
 <div class="subtools"><button class="secondary" id="toggleSubs">إخفاء / إظهار الترجمة</button><button class="secondary" id="clearSubs">مسح ملفات الترجمة</button></div>
 <div class="divider"></div><h3>الترجمة التلقائية بالذكاء الاصطناعي المحلي</h3>
-<div class="fields"><div class="field"><label for="speechLang">لغة الكلام في الفيديو</label><select id="speechLang"><option value="eng_Latn">الإنجليزية</option><option value="arb_Arab">العربية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div><div class="field"><label for="autoTargetLang">ترجمة الكلام إلى</label><select id="autoTargetLang"><option value="arb_Arab">العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div></div>
+<div class="fields"><div class="field"><label for="speechLang">لغة الكلام في الفيديو</label><select id="speechLang"><option value="arb_Arab" selected>العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div><div class="field"><label for="autoTargetLang">ترجمة الكلام إلى</label><select id="autoTargetLang"><option value="arb_Arab">العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div></div>
 <button class="primary" id="autoTranslateBtn" disabled>إنشاء الترجمة تلقائيًا</button>
 <div class="status" id="autoStatus" role="status" aria-live="polite">اختر فيديو، ثم اضغط على زر إنشاء الترجمة التلقائية. ستظهر خطوات التنفيذ هنا.</div>
+<div class="field"><label>النص الذي تم التعرف عليه من صوت الفيديو</label><textarea id="recognizedText" rows="3" readonly placeholder="سيظهر هنا الكلام الذي يسمعه النموذج من الفيديو."></textarea></div>
+<div class="field"><label>الترجمة الناتجة</label><textarea id="generatedText" rows="3" readonly placeholder="ستظهر هنا الترجمة قبل عرضها على الفيديو."></textarea></div>
 <div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. نموذج التعرف على الكلام ونموذج الترجمة كبيران وقد يحتاجان ذاكرة ووقتًا؛ اختر لغة الكلام بدقة. لا يتم رفع ملف الفيديو إلى خادم.</div>
 <div class="divider"></div><h3>٤. تصدير الفيديو</h3>
 <div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
@@ -170,18 +172,19 @@ $("exportBtn").onclick=async()=>{
 
 let autoBusy=false,asrPipeline=null,translationPipeline=null;
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
 async function loadLocalModels(){
- if(!window.__tubemindTransformers){previewStatus("الخطوة 1/4: تحميل مكتبة الذكاء الاصطناعي…");window.__tubemindTransformers=import(MODEL_MODULE);}
+ if(!window.__tubemindTransformers){previewStatus("المرحلة 1/5: تحميل مكتبة الذكاء الاصطناعي…");await yieldToUI();window.__tubemindTransformers=import(MODEL_MODULE);}
  const tr=await window.__tubemindTransformers;
  if(!asrPipeline){
-  previewStatus("الخطوة 2/4: تنزيل نموذج التعرف على الكلام…");
-  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الكلام: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+  previewStatus("المرحلة 2/5: تحميل نموذج فهم الصوت Whisper…");await yieldToUI();
+  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("نموذج فهم الصوت: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
  }
- previewStatus("تم تحميل نموذج الكلام. جارٍ تجهيز نموذج الترجمة…");
+ previewStatus("اكتمل تحميل Whisper. المرحلة 3/5: تحميل نموذج الترجمة (قد يستغرق وقتًا في أول مرة)…");await yieldToUI();
  if(!translationPipeline){
-  translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+  translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
  }
- previewStatus("اكتمل تحميل النموذجين. جارٍ بدء معالجة الفيديو…");
+ previewStatus("اكتمل تحميل النموذجين. المرحلة 4/5: استخراج صوت الفيديو…");await yieldToUI();
  return tr;
 }
 async function extractMono16k(){
@@ -241,37 +244,44 @@ async function extractMono16k(){
 function nllbLang(code){return code;}
 async function runAutomaticSubtitles(){
  if(!file||autoBusy)return;
- if(!("AudioContext"in window||"webkitAudioContext"in window)){previewStatus("متصفحك لا يدعم معالجة الصوت المطلوبة.");return;}
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
+ $("recognizedText").value="";$("generatedText").value="";
  try{
   await loadLocalModels();
-  previewStatus("جارٍ استخراج الصوت من الفيديو محليًا…");
-  const audio=await extractMono16k();
-  const seconds=audio.length/16000;
-  if(!audio.length)throw new Error("لم يتم العثور على مسار صوت قابل للقراءة في الفيديو.");
-  previewStatus("الخطوة 3/4: تحويل الصوت إلى نص… مدة الصوت "+Math.round(seconds)+" ثانية. قد تستغرق هذه الخطوة عدة دقائق.");
+  previewStatus("المرحلة 4/5: جارٍ استخراج صوت الفيديو…");await yieldToUI();
+  const audio=await extractMono16k(),seconds=audio.length/16000;
+  if(!audio.length)throw new Error("لم يتم العثور على صوت قابل للقراءة داخل الفيديو.");
+  previewStatus("تم استخراج الصوت ("+Math.round(seconds)+" ثانية). المرحلة 5/5: Whisper يستمع إلى صوتك ويحوّله إلى نص…");await yieldToUI();
   const speechLanguages={arb_Arab:"arabic",eng_Latn:"english",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
-  const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe",language:speechLanguages[$("speechLang").value]||"arabic"});
-  let chunks=(speech.chunks||[]).filter(c=>c.text&&Array.isArray(c.timestamp)&&Number.isFinite(Number(c.timestamp[0])));
-  if(!chunks.length&&speech.text&&speech.text.trim()){
-   chunks=[{text:speech.text.trim(),timestamp:[0,seconds]}];
-  }
-  if(!chunks.length)throw new Error("انتهى التعرف على الصوت لكن النموذج لم يُرجع نصًا. راجع اختيار لغة الكلام وتأكد أن الفيديو يحتوي على صوت واضح.");
-  const src=nllbLang($("speechLang").value),dst=nllbLang($("autoTargetLang").value);
-  previewStatus("تم استخراج "+chunks.length+" مقطع كلام. الخطوة 4/4: ترجمة النصوص…");
+  const sourceCode=$("speechLang").value,targetCode=$("autoTargetLang").value;
+  const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe",language:speechLanguages[sourceCode]||"arabic"});
+  const recognized=(speech?.text||"").trim();
+  $("recognizedText").value=recognized;
+  let chunks=(speech?.chunks||[]).filter(c=>c.text&&Array.isArray(c.timestamp)&&Number.isFinite(Number(c.timestamp[0])));
+  if(!chunks.length&&recognized)chunks=[{text:recognized,timestamp:[0,seconds]}];
+  if(!chunks.length)throw new Error("Whisper لم يتعرف على كلام. النص المستخرج فارغ. تأكد من اختيار لغة صوتك الصحيحة وأن الصوت واضح وغير منخفض.");
+  if(!recognized)$("recognizedText").value=chunks.map(c=>c.text).join(" ").trim();
+  previewStatus("تم التعرف على الكلام: "+chunks.length+" مقطع. جارٍ ترجمة الصوت إلى اللغة المختارة…");await yieldToUI();
   const generated=[];
   for(let i=0;i<chunks.length;i++){
-   const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0),end=Number(c.timestamp[1]);
-   if(!Number.isFinite(end)||end<=start)continue;
-   let translatedText=(c.text||"").trim();
-   if(src!==dst){const result=await translationPipeline(translatedText,{src_lang:src,tgt_lang:dst});translatedText=(result?.[0]?.translation_text||translatedText).trim();}
-   if(translatedText)generated.push({start,end,text:translatedText});
-   previewStatus("تمت ترجمة "+(i+1)+" من "+chunks.length+" مقطع…");
+   const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0);
+   let end=Number(c.timestamp[1]);if(!Number.isFinite(end)||end<=start)end=Math.min(seconds,start+Math.max(2,(c.text||"").length/12));
+   const sourceText=(c.text||"").trim();if(!sourceText)continue;
+   let translatedText=sourceText;
+   if(sourceCode!==targetCode){
+    const result=await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
+    translatedText=(result?.[0]?.translation_text||"").trim();
+    if(!translatedText)throw new Error("نموذج الترجمة لم يُرجع نتيجة للمقطع رقم "+(i+1)+".");
+   }
+   generated.push({start,end,text:translatedText});
+   $("generatedText").value=generated.map(x=>x.text).join("\n");
+   previewStatus("جارٍ إتمام الترجمة: "+(i+1)+" من "+chunks.length+" مقطع…");
+   await yieldToUI();
   }
-  if(!generated.length)throw new Error("اكتمل التعرف على الكلام لكن لم يتم إنشاء مقاطع ترجمة صالحة.");
-  translated=generated;$("subtitleMode").value="translated";$("subtitleLang").value=dst==="arb_Arab"?"ar":dst==="eng_Latn"?"en":"other";
-  showSubs=true;update();previewStatus("اكتملت الترجمة التلقائية محليًا: "+generated.length+" مقطع. ستظهر في المعاينة والتصدير.");
- }catch(e){console.error(e);previewStatus("تعذر إنشاء الترجمة: "+(e?.message||String(e))+" — تأكد من وجود صوت في الفيديو واتصال الإنترنت لتنزيل النماذج أول مرة.");}
+  if(!generated.length)throw new Error("تم التعرف على الكلام لكن لم يتم تكوين مقاطع ترجمة قابلة للعرض.");
+  translated=generated;$("subtitleMode").value="translated";$("subtitleLang").value=targetCode==="arb_Arab"?"ar":targetCode==="eng_Latn"?"en":targetCode==="fra_Latn"?"fr":targetCode==="spa_Latn"?"es":targetCode==="deu_Latn"?"de":targetCode==="tur_Latn"?"tr":targetCode==="jpn_Jpan"?"ja":"other";
+  showSubs=true;update();previewStatus("اكتملت الترجمة: "+generated.length+" مقطع. شغّل الفيديو وستظهر الترجمة متزامنة مع صوتك، ويمكنك تصديرها مدمجة.");
+ }catch(e){console.error(e);previewStatus("فشل: "+(e?.message||String(e)));}
  finally{autoBusy=false;btn.disabled=!file;}
 }
 $("autoTranslateBtn").addEventListener("click",runAutomaticSubtitles);
