@@ -53,7 +53,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
  }
  async function createUpload(d) {
   await ensureSchema();
-  const filename=String(d.filename||"video.mp4").replace(/[/\]/g,"_").slice(0,160),type=String(d.content_type||"").toLowerCase(),size=Number(d.size_bytes);
+  const filename=String(d.filename||"video.mp4").replaceAll("/","_").replaceAll(String.fromCharCode(92),"_").slice(0,160),type=String(d.content_type||"").toLowerCase(),size=Number(d.size_bytes);
   if(!["video/mp4","video/quicktime","video/webm"].includes(type))fail("الصيغ المدعومة حاليًا MP4 وMOV وWebM.");
   if(!Number.isInteger(size)||size<1024||size>300*1024*1024)fail("حجم الفيديو يجب أن يكون بين 1 كيلوبايت و300 ميجابايت.");
   const id=randomBytes(16).toString("hex"),key="video-studio/"+id+"/source";
