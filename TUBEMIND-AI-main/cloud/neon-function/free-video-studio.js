@@ -191,7 +191,7 @@ $("exportBtn").onclick=async()=>{
 };
 
 let autoBusy=false,asrPipeline=null,asrBackend="none",translationPipeline=null;
-const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
 async function makeAsrPipeline(tr,device){
  const engine=device==="webgpu"?"WebGPU":"WASM/CPU";
@@ -221,12 +221,11 @@ async function loadSpeechModel(){
   if(!asrPipeline){
    const wasm=tr.env?.backends?.onnx?.wasm;
    if(!wasm)throw new Error("إصدار مكتبة Transformers لا يتيح إعداد محرك WASM المطلوب.");
-   // Transformers.js 2.17.2 bundles ONNX Runtime Web 1.14.0.
-   // Pin matching WASM assets and force single-thread mode for browsers without cross-origin isolation.
-   wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/";
+   // Use the ONNX Runtime version bundled with Transformers.js v3.
+   // Do not override wasmPaths: the library selects the matching CDN assets itself.
    wasm.numThreads=1;
    wasm.proxy=false;
-   previewStatus("تهيئة WASM/CPU بإعداد متوافق مع المتصفح (خيط واحد)…");await yieldToUI();
+   previewStatus("تهيئة محرك WASM/CPU المحدث (خيط واحد، ملفات متوافقة تلقائيًا)…");await yieldToUI();
    try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";}
    catch(e){throw new Error("تعذر تهيئة Whisper على WASM/CPU: "+(e?.message||String(e))+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));}
   }
