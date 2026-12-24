@@ -65,6 +65,11 @@ function parseSubs(text){
  return clean.split(/\n\s*\n/).map(block=>{const lines=block.trim().split("\n"),ti=lines.findIndex(x=>x.includes("-->"));if(ti<0)return null;const m=lines[ti].match(/(\d{1,2}:)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{1,2}:)?(\d{2}):(\d{2})[,.](\d{3})/);if(!m)return null;const sec=(h,min,ss,ms)=>(Number(h||0)*3600+Number(min)*60+Number(ss)+Number(ms)/1000);return{start:sec(m[1]?.slice(0,-1),m[2],m[3],m[4]),end:sec(m[5]?.slice(0,-1),m[6],m[7],m[8]),text:lines.slice(ti+1).join(" ").replace(/<[^>]*>/g,"").trim()};}).filter(x=>x&&x.text&&x.end>x.start);
 }
 async function readSub(fileInput,target){const f=fileInput.files?.[0];if(!f){if(target==="original")original=[];else translated=[];return;}const parsed=parseSubs(await f.text());if(target==="original")original=parsed;else translated=parsed;$("status").textContent="تم تحميل "+parsed.length+" مقطع ترجمة.";}
+function effectFilter(){
+ const presets={anime:[1.55,1.18,1.04],"3d":[1.28,1.12,1.03],cartoon:[1.85,1.42,1],cinematic:[.82,1.28,.96],realistic:[1.08,1.08,1.02],original:[1,1,1]};
+ const base=presets[style]||presets.original,k={soft:.55,medium:1,strong:1.4}[$("strength").value]||1;
+ return "saturate("+Math.max(.1,1+(base[0]-1)*k)+") contrast("+Math.max(.1,1+(base[1]-1)*k)+") brightness("+Math.max(.1,1+(base[2]-1)*k)+")";
+}
 function activeLines(){
  const t=video.currentTime||0,mode=$("subtitleMode").value,items=[];
  if(showSubs&&["both","original"].includes(mode))items.push(...original.filter(x=>t>=x.start&&t<=x.end).map(x=>x.text));
@@ -73,13 +78,13 @@ function activeLines(){
 }
 function draw(target,withEffects=true){
  if(!video.videoWidth||!video.videoHeight)return;
- const w=target.width,h=target.height,eff=styles[style]||styles.original;
+ const w=target.width,h=target.height,eff=styles[style]||styles.original,filter=withEffects?effectFilter():"none",strength={soft:.65,medium:1,strong:1.35}[$("strength").value]||1,pixel=1-(1-eff.pixel)*strength;
  target.save();target.clearRect(0,0,w,h);
  const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale,dx=(w-dw)/2,dy=(h-dh)/2;
- target.filter=withEffects?eff.filter:"none";
- if(withEffects&&eff.pixel<1){
-  const sw=Math.max(2,Math.round(dw*eff.pixel)),sh=Math.max(2,Math.round(dh*eff.pixel));
-  const tmp=document.createElement("canvas");tmp.width=sw;tmp.height=sh;const tc=tmp.getContext("2d");tc.filter=eff.filter;tc.drawImage(video,0,0,sw,sh);target.filter="none";target.imageSmoothingEnabled=false;target.drawImage(tmp,dx,dy,dw,dh);target.imageSmoothingEnabled=true;
+ target.filter=filter;
+ if(withEffects&&pixel<.999){
+  const sw=Math.max(2,Math.round(dw*pixel)),sh=Math.max(2,Math.round(dh*pixel));
+  const tmp=document.createElement("canvas");tmp.width=sw;tmp.height=sh;const tc=tmp.getContext("2d");tc.filter=filter;tc.drawImage(video,0,0,sw,sh);target.filter="none";target.imageSmoothingEnabled=false;target.drawImage(tmp,dx,dy,dw,dh);target.imageSmoothingEnabled=true;
  }else target.drawImage(video,dx,dy,dw,dh);
  target.filter="none";
  const lines=activeLines();if(lines.length){const size=Number($("subtitleSize").value),color=$("subtitleColor").value;target.font="700 "+size+"px system-ui, sans-serif";target.textAlign="center";target.textBaseline="bottom";const gap=size*.45,heights=lines.length*(size*1.5)+(lines.length-1)*gap;let y=h-Math.max(24,h*.055);for(let i=lines.length-1;i>=0;i--){const txt=lines[i],max=w*.88;let out=txt;while(target.measureText(out).width>max&&out.length>4)out=out.slice(0,-2)+"…";const tw=target.measureText(out).width+28,th=size*1.55,x=(w-tw)/2;target.fillStyle="rgba(0,0,0,.72)";target.fillRect(x,y-th+5,tw,th);target.fillStyle=color;target.shadowColor="#000";target.shadowBlur=2;target.fillText(out,w/2,y-4);target.shadowBlur=0;y-=th+gap;}}
