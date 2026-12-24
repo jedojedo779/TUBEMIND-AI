@@ -418,17 +418,17 @@ async function handle(req){
  if(method==="GET"&&path.startsWith("/vendor/ffmpeg-core/")){const name=path.split("/").pop();if(!["ffmpeg-core.js","ffmpeg-core.wasm"].includes(name))return reply({error:"Not found"},404);const upstream=await fetch("https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"+name);if(!upstream.ok)return reply({error:"FFmpeg core asset unavailable"},502);return new Response(upstream.body,{headers:{"content-type":name.endsWith(".wasm")?"application/wasm":"text/javascript; charset=utf-8","cache-control":"public, max-age=31536000, immutable","x-content-type-options":"nosniff"}})}
 
 
- const studioUploadStart=path.match(/^\\/api\\/video-studio\\/uploads$/);
+ const studioUploadStart=path.match(/^\/api\/video-studio\/uploads$/);
  if(method==="POST"&&studioUploadStart){const d=await body(req);return reply(await videoStudio.createUpload(d),201)}
- const studioUploadContent=path.match(/^\\/api\\/video-studio\\/uploads\\/([a-f0-9]{32})\\/content$/);
+ const studioUploadContent=path.match(/^\/api\/video-studio\/uploads\/([a-f0-9]{32})\/content$/);
  if(method==="PUT"&&studioUploadContent){return reply(await videoStudio.storeUpload(studioUploadContent[1],req))}
- const studioQuote=path.match(/^\\/api\\/video-studio\\/jobs\\/([a-f0-9]{32})\\/quote$/);
+ const studioQuote=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})\/quote$/);
  if(method==="POST"&&studioQuote){const d=await body(req);return reply(await videoStudio.quote(studioQuote[1],d))}
- const studioStart=path.match(/^\\/api\\/video-studio\\/jobs\\/([a-f0-9]{32})\\/start$/);
+ const studioStart=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})\/start$/);
  if(method==="POST"&&studioStart){const d=await body(req);return reply(await videoStudio.start(studioStart[1],d.quote_token,d.accepted_total_usd),202)}
- const studioStatus=path.match(/^\\/api\\/video-studio\\/jobs\\/([a-f0-9]{32})$/);
+ const studioStatus=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})$/);
  if(method==="GET"&&studioStatus){return reply(await videoStudio.poll(studioStatus[1]))}
- const studioSubtitles=path.match(/^\\/api\\/video-studio\\/jobs\\/([a-f0-9]{32})\\/subtitles$/);
+ const studioSubtitles=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})\/subtitles$/);
  if(method==="GET"&&studioSubtitles){return reply(await videoStudio.subtitles(studioSubtitles[1]))}
 \n const videoQuoteMatch=path.match(/^\/api\/jobs\/([a-f0-9]{32})\/media\/video-quote$/);
  if(method==="GET"&&videoQuoteMatch){return reply(await createVideoQuote(videoQuoteMatch[1]))}
