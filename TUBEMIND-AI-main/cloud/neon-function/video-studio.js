@@ -138,6 +138,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
    const st=await falRequest("https://queue.fal.run/fal-ai/wizper/requests/"+encodeURIComponent(j.transcription_request_id)+"/status",{method:"GET",headers:{}});
    if(st.status==="COMPLETED"){
     const raw=await falRequest("https://queue.fal.run/fal-ai/wizper/requests/"+encodeURIComponent(j.transcription_request_id),{method:"GET",headers:{}}),data=raw.data||raw,chunks=normalizeChunks(data),languages=Array.isArray(data.languages)?data.languages:[],sourceLanguage=j.source_language==="auto"?(languages[0]||"unknown"):j.source_language;
+    await pool.query("UPDATE video_transform_jobs SET transcript_json=$2,source_language=$3,updated_at=now() WHERE id=$1",[id,JSON.stringify({text:String(data.text||""),language:sourceLanguage,chunks}),sourceLanguage]);
     let translated=[];if(["both","translated"].includes(j.subtitle_mode)&&j.target_language!==sourceLanguage)translated=await translateChunks(chunks,j.target_language);else translated=chunks.map(x=>({...x}));
     await pool.query("UPDATE video_transform_jobs SET transcript_json=$2,translation_json=$3,source_language=$4,updated_at=now() WHERE id=$1",[id,JSON.stringify({text:String(data.text||""),language:sourceLanguage,chunks}),JSON.stringify(translated),sourceLanguage]);
    }else if(st.status==="FAILED"||st.status==="CANCELLED")await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(st.error||st.status).slice(0,500)})]);
