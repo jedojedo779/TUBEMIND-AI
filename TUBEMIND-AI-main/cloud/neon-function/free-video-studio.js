@@ -185,50 +185,57 @@ async function loadLocalModels(){
  return tr;
 }
 async function extractMono16k(){
- const AC=window.AudioContext||window.webkitAudioContext;
- if(!AC)throw new Error("المتصفح لا يدعم معالجة الصوت.");
- const capture=video.captureStream||video.mozCaptureStream;
- if(!capture||!window.MediaRecorder)throw new Error("المتصفح لا يدعم استخراج الصوت من الفيديو. استخدم Chrome أو Edge محدثًا.");
- const originalTime=video.currentTime||0,wasPaused=video.paused;
- const stream=capture.call(video),tracks=stream.getAudioTracks();
- if(!tracks.length){stream.getTracks().forEach(t=>t.stop());throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");}
- const audioStream=new MediaStream(tracks);
- const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4"].find(x=>MediaRecorder.isTypeSupported(x));
- if(!mime){stream.getTracks().forEach(t=>t.stop());throw new Error("المتصفح لا يدعم تسجيل الصوت المؤقت لاستخراجه.");}
- const recorder=new MediaRecorder(audioStream,{mimeType:mime}),parts=[];
- const recorded=new Promise((resolve,reject)=>{
-  recorder.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
-  recorder.onerror=()=>reject(new Error("حدث خطأ أثناء التقاط صوت الفيديو."));
-  recorder.onstop=()=>resolve(new Blob(parts,{type:mime}));
- });
+ previewStatus("جارٍ تحميل قارئ ملفات الفيديو…");
+ if(!window.__tubemindMediaReader){
+  window.__tubemindMediaReader=import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm");
+ }
+ const media=await window.__tubemindMediaReader;
+ const {Input,ALL_FORMATS,BlobSource,AudioBufferSink}=media;
+ if(!Input||!ALL_FORMATS||!BlobSource||!AudioBufferSink)throw new Error("تعذر تحميل مكتبة قراءة الصوت.");
+ const input=new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
  try{
-  if(video.readyState<2)await new Promise((resolve,reject)=>{video.addEventListener("loadeddata",resolve,{once:true});video.addEventListener("error",()=>reject(new Error("تعذر قراءة الفيديو.")),{once:true});});
-  video.pause();video.currentTime=0;
-  await new Promise((resolve,reject)=>{if(video.readyState>=1)resolve();else{video.addEventListener("loadedmetadata",resolve,{once:true});video.addEventListener("error",()=>reject(new Error("تعذر قراءة بيانات الفيديو.")),{once:true});}});
-  previewStatus("جارٍ التقاط الصوت من الفيديو. سيعمل الفيديو مرة واحدة أثناء التحليل…");
-  recorder.start(1000);
-  const ended=new Promise((resolve,reject)=>{
-   video.addEventListener("ended",resolve,{once:true});
-   video.addEventListener("error",()=>reject(new Error("توقف الفيديو أثناء استخراج الصوت.")),{once:true});
-  });
-  await video.play();
-  await ended;
-  if(recorder.state!=="inactive")recorder.stop();
-  const blob=await recorded;
-  if(!blob.size)throw new Error("لم يتم التقاط صوت. تأكد أن الفيديو يحتوي على صوت.");
-  const audioContext=new AC();
-  try{
-   const decoded=await audioContext.decodeAudioData(await blob.arrayBuffer());
-   const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
-   const source=offline.createBufferSource();source.buffer=decoded;
-   // Connecting a multichannel source to a mono destination performs standard downmixing.
-   source.connect(offline.destination);source.start(0);
-   const rendered=await offline.startRendering();return rendered.getChannelData(0);
-  }finally{await audioContext.close().catch(()=>{});}
+  previewStatus("جارٍ فحص مسارات الصوت داخل الملف…");
+  const tracks=await input.getAudioTracks();
+  if(!tracks.length)throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");
+  let audioTrack=tracks[0];
+  for(const track of tracks){
+   if(await track.canDecode()){audioTrack=track;break;}
+  }
+  if(!(await audioTrack.canDecode()))throw new Error("مسار الصوت موجود لكن ترميزه غير مدعوم لفك الصوت في هذا المتصفح.");
+  const first=await audioTrack.getFirstTimestamp();
+  const last=await audioTrack.computeDuration();
+  const origin=Math.min(0,Number.isFinite(first)?first:0);
+  const end=Number.isFinite(last)?last:video.duration;
+  const totalSamples=Math.ceil((end-origin)*16000);
+  if(!Number.isFinite(totalSamples)||totalSamples<=0)throw new Error("تعذر تحديد مدة المسار الصوتي.");
+  const output=new Float32Array(totalSamples);
+  const sink=new AudioBufferSink(audioTrack);
+  let buffers=0,totalFrames=0;
+  previewStatus("تم العثور على مسار الصوت. جارٍ فك الصوت مباشرة من الملف دون تشغيل الفيديو…");
+  for await(const item of sink.buffers()){
+   const buffer=item.buffer,timestamp=item.timestamp;
+   if(!buffer||!buffer.length)continue;
+   const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+   const start=Math.max(0,Math.floor((timestamp-origin)*16000));
+   const count=Math.min(Math.ceil(buffer.duration*16000),output.length-start);
+   for(let j=0;j<count;j++){
+    const sourcePosition=(j/16000)*buffer.sampleRate;
+    const left=Math.floor(sourcePosition),fraction=sourcePosition-left;
+    let mixed=0;
+    for(let c=0;c<channels.length;c++){
+     const data=channels[c],a=data[Math.min(left,data.length-1)]||0,b=data[Math.min(left+1,data.length-1)]||0;
+     mixed+=(a+(b-a)*fraction)/channels.length;
+    }
+    output[start+j]=mixed;
+   }
+   buffers++;totalFrames+=buffer.length;
+   if(buffers%12===0)previewStatus("استخراج الصوت مباشرة من الملف… "+Math.round(Math.min(100,totalFrames/(Math.max(1,(end-origin)*buffer.sampleRate))*100))+"%");
+  }
+  let peak=0;for(let i=0;i<output.length;i++)peak=Math.max(peak,Math.abs(output[i]));
+  if(!buffers||!peak)throw new Error("تم فتح الملف لكن مسار الصوت فارغ أو صامت.");
+  return output;
  }finally{
-  if(recorder.state!=="inactive")recorder.stop();
-  stream.getTracks().forEach(t=>t.stop());
-  try{video.pause();video.currentTime=Math.min(originalTime,video.duration||originalTime);if(!wasPaused)await video.play();}catch{}
+  input.dispose();
  }
 }
 function nllbLang(code){return code;}
