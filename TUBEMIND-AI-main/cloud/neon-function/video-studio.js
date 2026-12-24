@@ -65,7 +65,7 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   if(!r.rowCount)fail("جلسة رفع الفيديو غير موجودة.");
   const row=r.rows[0];if(row.status!=="uploading")fail("جلسة الرفع غير صالحة أو استُخدمت بالفعل.");
   const declared=Number(req.headers.get("content-length")||0),expected=Number(row.source_size_bytes);
-  if(!declared||declared!==expected)fail("حجم الملف المرسل لا يطابق الحجم المعلن.");
+  if(declared&&declared!==expected)fail("حجم الملف المرسل لا يطابق الحجم المعلن.");
   const contentType=(req.headers.get("content-type")||"").split(";")[0].toLowerCase();
   if(contentType!==row.source_content_type)fail("نوع الملف لا يطابق نوع الملف المختار.");
   await mediaS3().send(new PutObjectCommand({Bucket:"tubemind-media",Key:row.source_object_key,Body:Readable.fromWeb(req.body),ContentLength:expected,ContentType:contentType,CacheControl:"private, no-store"}));
@@ -81,6 +81,8 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<700||height<700||width>4553||height>4553)fail("أبعاد الفيديو يجب أن تكون بين 700 و4553 بكسل في كل اتجاه.");
   if(width/height<0.4||width/height>2.5)fail("نسبة أبعاد الفيديو خارج النطاق المدعوم.");
   if(!STYLES[style]||!RATES[quality])fail("نمط التحويل أو الجودة غير مدعوم.");
+  if(!process.env.FAL_KEY)fail("مفتاح FAL_KEY غير مضبوط على الخادم.");
+  if(["both","translated"].includes(mode)&&aiState().state!=="configured")fail("يجب إعداد Cloudflare Workers AI لترجمة الكلام إلى اللغة المختارة قبل بدء المعالجة المدفوعة.");
   if(!["both","original","translated","off"].includes(mode))fail("اختيار الترجمة غير صالح.");
   if(!LANGS.has(targetLang)||!(sourceLang==="auto"||LANGS.has(sourceLang)))fail("لغة الترجمة غير مدعومة.");
   const billable=Number((duration*2).toFixed(2)),rate=RATES[quality],total=Number((billable*rate).toFixed(4)),expires=Date.now()+10*60*1000;
@@ -97,12 +99,12 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   const r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);
   if(!r.rowCount||r.rows[0].status!=="quoted")fail("المشروع ليس جاهزًا للمعالجة.");
   if(!process.env.FAL_KEY)fail("مفتاح FAL_KEY غير مضبوط على الخادم.");
-  const j=r.rows[0],sourceUrl=await getSignedUrl(mediaS3(),new GetObjectCommand({Bucket:"tubemind-media",Key:j.source_object_key}),{expiresIn:1800});
+  const j=r.rows[0],sourceUrl=await getSignedUrl(mediaS3(),new GetObjectCommand({Bucket:"tubemind-media",Key:j.source_object_key}),{expiresIn:21600});
   const prompt=(STYLES[q.style]+" "+String(q.extra||"")+" Preserve the original audio and speech where supported. Do not add subtitles, captions, text, logos or watermarks.").slice(0,5000);
-  const result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true})});
+  const result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}})});
   if(!result.request_id)fail("مزود الفيديو لم يُرجع رقم المهمة.");
   let transcriptionId=null;
-  if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"})});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
+  if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}})});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
   await pool.query("UPDATE video_transform_jobs SET fal_request_id=$2,transcription_request_id=$3,status='processing',updated_at=now() WHERE id=$1",[id,result.request_id,transcriptionId]);
   return {ok:true,id,status:"processing",provider:"fal.ai",model:"Kling 4.0 Video-to-Video Edit",transcription_status:q.mode==="off"?"disabled":transcriptionId?"queued":"unavailable"};
  }
