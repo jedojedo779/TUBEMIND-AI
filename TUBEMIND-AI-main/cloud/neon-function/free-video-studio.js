@@ -42,7 +42,10 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="fields"><div class="field"><label for="subtitleMode">عرض الترجمة</label><select id="subtitleMode"><option value="both">الأصلية + المترجمة</option><option value="original">الأصلية فقط</option><option value="translated">المترجمة فقط</option><option value="off">بدون ترجمة</option></select></div><div class="field"><label for="subtitleSize">حجم الخط</label><select id="subtitleSize"><option value="18">صغير</option><option value="24" selected>متوسط</option><option value="32">كبير</option></select></div></div>
 <div class="fields"><div class="field"><label for="subtitleColor">لون الترجمة</label><select id="subtitleColor"><option value="#ffffff">أبيض</option><option value="#ffe66d">أصفر</option><option value="#8deaff">سماوي</option></select></div><div class="field"><label for="subtitleLang">لغة الملف المترجم</label><select id="subtitleLang"><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="other">لغة أخرى</option></select></div></div>
 <div class="subtools"><button class="secondary" id="toggleSubs">إخفاء / إظهار الترجمة</button><button class="secondary" id="clearSubs">مسح ملفات الترجمة</button></div>
-<div class="info">يمكنك تحميل ملفات SRT/VTT جاهزة. لا يتم إنشاء تفريغ صوتي أو ترجمة آلية في هذه النسخة المجانية؛ يمكنك استخدام ملفات الترجمة الموجودة لديك.</div>
+<div class="divider"></div><h3>الترجمة التلقائية بالذكاء الاصطناعي المحلي</h3>
+<div class="fields"><div class="field"><label for="speechLang">لغة الكلام في الفيديو</label><select id="speechLang"><option value="eng_Latn">الإنجليزية</option><option value="arb_Arab">العربية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div><div class="field"><label for="autoTargetLang">ترجمة الكلام إلى</label><select id="autoTargetLang"><option value="arb_Arab">العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div></div>
+<button class="primary" id="autoTranslateBtn" disabled>إنشاء الترجمة تلقائيًا</button>
+<div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. نموذج التعرف على الكلام ونموذج الترجمة كبيران وقد يحتاجان ذاكرة ووقتًا؛ اختر لغة الكلام بدقة. لا يتم رفع ملف الفيديو إلى خادم.</div>
 <div class="divider"></div><h3>٤. تصدير الفيديو</h3>
 <div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
 <button class="primary" id="exportBtn" disabled>تصدير الفيديو على جهازي</button><div class="status" id="status">اختر فيديو للبدء. لا تحتاج إلى حساب أو مفاتيح API أو بطاقة بنكية.</div>
@@ -136,7 +139,7 @@ $("styles").addEventListener("click",e=>{const b=e.target.closest("[data-style]"
 $("videoFile").addEventListener("change",()=>{file=$("videoFile").files[0];if(!file)return;if(outputUrl)URL.revokeObjectURL(outputUrl);video.src=URL.createObjectURL(file);video.load();$("empty").classList.add("hidden");$("status").textContent="تم اختيار الفيديو. المعالجة ستتم محليًا على جهازك.";});
 function previewStatus(message){$("status").textContent=message;}
 function mediaError(){const e=video.error;const details=e?("رمز الخطأ "+e.code+(e.message?" — "+e.message:"")):"تعذر فك ترميز الفيديو";previewStatus("تعذر تشغيل الفيديو داخل المتصفح: "+details+". جرّب حفظه بصيغة MP4 بترميز H.264 ثم أعد اختياره.");}
-video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;document.querySelector(".preview").style.aspectRatio=w+"/"+h;$("videoMeta").textContent=w+"×"+h+" • "+(w>h?"أفقي":h>w?"رأسي":"مربع")+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
+video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;document.querySelector(".preview").style.aspectRatio=w+"/"+h;$("videoMeta").textContent=w+"×"+h+" • "+(w>h?"أفقي":h>w?"رأسي":"مربع")+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("autoTranslateBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
 video.addEventListener("loadeddata",()=>{try{draw(ctx,true);previewStatus("الفيديو جاهز للمعاينة.");}catch(e){mediaError();}});
 video.addEventListener("canplay",()=>{try{draw(ctx,true);}catch(e){mediaError();}});
 video.addEventListener("playing",()=>previewStatus("الفيديو يعمل — المعاينة مباشرة على جهازك."));
@@ -163,6 +166,60 @@ $("exportBtn").onclick=async()=>{
  recorder.onstop=()=>{cancelAnimationFrame(drawId);recording=false;stream.getTracks().forEach(t=>t.stop());if(outputUrl)URL.revokeObjectURL(outputUrl);const blob=new Blob(chunks,{type:mime});outputUrl=URL.createObjectURL(blob);$("outputVideo").src=outputUrl;$("downloadLink").href=outputUrl;$("result").classList.remove("hidden");$("status").textContent="اكتمل التصدير. حجم الملف: "+(blob.size/1024/1024).toFixed(1)+" MB";$("exportBtn").disabled=false;};
  try{video.currentTime=0;await video.play();render();recorder.start(1000);video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};}catch(e){recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;}
 };
+
+let autoBusy=false,asrPipeline=null,translationPipeline=null;
+const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+async function loadLocalModels(){
+ if(!window.__tubemindTransformers){previewStatus("جارٍ تحميل مكتبة النماذج المجانية…");window.__tubemindTransformers=import(MODEL_MODULE);}
+ const tr=await window.__tubemindTransformers;
+ if(!asrPipeline){previewStatus("جارٍ تنزيل نموذج التعرف على الكلام لأول مرة…");asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("نموذج الكلام: "+p.status+(p.progress?" — "+Math.round(p.progress)+"%":""));}});}
+ if(!translationPipeline){previewStatus("جارٍ تنزيل نموذج الترجمة لأول مرة…");translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("نموذج الترجمة: "+p.status+(p.progress?" — "+Math.round(p.progress)+"%":""));}});}
+ return tr;
+}
+async function extractMono16k(){
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error("المتصفح لا يدعم معالجة الصوت.");
+ const audioContext=new AC();try{
+  const buffer=await file.arrayBuffer();const decoded=await audioContext.decodeAudioData(buffer);
+  const offline=new OfflineAudioContext(1,Math.ceil(decoded.duration*16000),16000);
+  const source=offline.createBufferSource();source.buffer=decoded;
+  const channels=decoded.numberOfChannels;
+  if(channels>1){const merger=offline.createChannelMerger(1);const splitter=offline.createChannelSplitter(channels);source.connect(splitter);const gain=offline.createGain();gain.gain.value=1/channels;for(let i=0;i<channels;i++)splitter.connect(gain,i);gain.connect(offline.destination);}else source.connect(offline.destination);
+  source.start(0);const rendered=await offline.startRendering();return rendered.getChannelData(0);
+ }finally{await audioContext.close().catch(()=>{});}
+}
+function nllbLang(code){return code;}
+async function runAutomaticSubtitles(){
+ if(!file||autoBusy)return;
+ if(!("AudioContext"in window||"webkitAudioContext"in window)){previewStatus("متصفحك لا يدعم معالجة الصوت المطلوبة.");return;}
+ autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
+ try{
+  await loadLocalModels();
+  previewStatus("جارٍ استخراج الصوت من الفيديو محليًا…");
+  const audio=await extractMono16k();
+  const seconds=audio.length/16000;
+  if(!audio.length)throw new Error("لم يتم العثور على مسار صوت قابل للقراءة في الفيديو.");
+  previewStatus("جارٍ تحويل الكلام إلى نص. قد تستغرق العملية وقتًا حسب طول الفيديو وإمكانيات جهازك…");
+  const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"});
+  const chunks=(speech.chunks||[]).filter(c=>c.text&&c.timestamp&&Number.isFinite(c.timestamp[0]));
+  if(!chunks.length)throw new Error("لم يتمكن النموذج من استخراج مقاطع كلام بتوقيت واضح. جرّب فيديو بصوت أوضح.");
+  const src=nllbLang($("speechLang").value),dst=nllbLang($("autoTargetLang").value);
+  const generated=[];
+  for(let i=0;i<chunks.length;i++){
+   const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0),end=Number(c.timestamp[1]);
+   if(!Number.isFinite(end)||end<=start)continue;
+   let translatedText=(c.text||"").trim();
+   if(src!==dst){const result=await translationPipeline(translatedText,{src_lang:src,tgt_lang:dst});translatedText=(result?.[0]?.translation_text||translatedText).trim();}
+   if(translatedText)generated.push({start,end,text:translatedText});
+   previewStatus("تمت ترجمة "+(i+1)+" من "+chunks.length+" مقطع…");
+  }
+  if(!generated.length)throw new Error("اكتمل التعرف على الكلام لكن لم يتم إنشاء مقاطع ترجمة صالحة.");
+  translated=generated;$("subtitleMode").value="translated";$("subtitleLang").value=dst==="arb_Arab"?"ar":dst==="eng_Latn"?"en":"other";
+  showSubs=true;update();previewStatus("اكتملت الترجمة التلقائية محليًا: "+generated.length+" مقطع. ستظهر في المعاينة والتصدير.");
+ }catch(e){console.error(e);previewStatus("تعذر إنشاء الترجمة: "+(e?.message||String(e))+" — تأكد من وجود صوت في الفيديو واتصال الإنترنت لتنزيل النماذج أول مرة.");}
+ finally{autoBusy=false;btn.disabled=!file;}
+}
+$("autoTranslateBtn").addEventListener("click",runAutomaticSubtitles);
+
 window.addEventListener("beforeunload",()=>{cancelAnimationFrame(raf);if(outputUrl)URL.revokeObjectURL(outputUrl);});
 })();
 </script></body></html>`;
