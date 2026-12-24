@@ -1,0 +1,24 @@
+name: Video Studio Checks
+
+on:
+  push:
+    branches: [feature/video-to-video-studio]
+  pull_request:
+    branches: [main]
+
+jobs:
+  node-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check server JavaScript syntax
+        run: |
+          node --check TUBEMIND-AI-main/cloud/neon-function/index.mjs
+          node --check TUBEMIND-AI-main/cloud/neon-function/video-studio.js
+      - name: Run video studio contract tests
+        run: node --test TUBEMIND-AI-main/tests/video-studio-contract.test.mjs
+      - name: Validate package manifest
+        run: node -e "JSON.parse(require('node:fs').readFileSync('TUBEMIND-AI-main/cloud/neon-function/package.json','utf8'))"
