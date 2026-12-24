@@ -47,7 +47,12 @@ test("the UI clearly discloses output and quality limitations", () => {
   }
 });
 
-test("automatic local speech recognition and translation are wired into the studio", () => {\n  for (const token of ["automatic-speech-recognition", "Xenova/whisper-tiny", "Xenova/nllb-200-distilled-600M", "autoTranslateBtn", "speechLang", "autoTargetLang", "translated=generated"]) {\n    assert.ok(freeModule.includes(token), "missing automatic translation feature: " + token);\n  }\n});\n\ntest("embedded browser JavaScript parses successfully", () => {
+test("automatic local speech recognition and translation are wired into the studio", () => {
+  for (const token of ["automatic-speech-recognition", "Xenova/whisper-tiny", "Xenova/nllb-200-distilled-600M", "autoTranslateBtn", "speechLang", "autoTargetLang", "translated=generated"]) {
+    assert.ok(freeModule.includes(token), "missing automatic translation feature: " + token);
+  }
+});
+\ntest("embedded browser JavaScript parses successfully", () => {
   const start = freeModule.indexOf("<script>") + "<script>".length;
   const end = freeModule.indexOf("</script>", start);
   assert.ok(start >= "<script>".length && end > start, "browser script block exists");
