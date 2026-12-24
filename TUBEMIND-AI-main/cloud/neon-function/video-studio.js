@@ -96,12 +96,13 @@ export function createVideoStudioService({pool,mediaS3,PutObjectCommand,GetObjec
   let q;try{q=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));}catch{fail("تعذر قراءة عرض السعر.");}
   if(q.id!==id||Date.now()>q.expires)fail("انتهت صلاحية عرض السعر؛ اطلب عرضًا جديدًا.");
   if(!Number.isFinite(Number(accepted))||Math.abs(Number(accepted)-q.total)>0.00001)fail("يجب أن تطابق الموافقة إجمالي السعر المعروض.");
-  const r=await pool.query("SELECT * FROM video_transform_jobs WHERE id=$1",[id]);
-  if(!r.rowCount||r.rows[0].status!=="quoted")fail("المشروع ليس جاهزًا للمعالجة.");
   if(!process.env.FAL_KEY)fail("مفتاح FAL_KEY غير مضبوط على الخادم.");
+  const r=await pool.query("UPDATE video_transform_jobs SET status='submitting',updated_at=now() WHERE id=$1 AND status='quoted' RETURNING *",[id]);
+  if(!r.rowCount)fail("المشروع ليس جاهزًا للمعالجة أو بدأ بالفعل.");
   const j=r.rows[0],sourceUrl=await getSignedUrl(mediaS3(),new GetObjectCommand({Bucket:"tubemind-media",Key:j.source_object_key}),{expiresIn:21600});
   const prompt=(STYLES[q.style]+" "+String(q.extra||"")+" Preserve the original audio and speech where supported. Do not add subtitles, captions, text, logos or watermarks.").slice(0,5000);
-  const result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}});
+  let result;
+  try{result=await falRequest("https://queue.fal.run/kling/v4/video-to-video/edit",{method:"POST",body:JSON.stringify({prompt,video_url:sourceUrl,resolution:q.quality==="4k"?"4k":"1080p",aspect_ratio:"auto",keep_audio:true}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}})}catch(e){await pool.query("UPDATE video_transform_jobs SET status='failed',error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({message:String(e.message).slice(0,700)})]);throw e}
   if(!result.request_id)fail("مزود الفيديو لم يُرجع رقم المهمة.");
   let transcriptionId=null;
   if(q.mode!=="off")try{const tr=await falRequest("https://queue.fal.run/fal-ai/wizper",{method:"POST",body:JSON.stringify({audio_url:sourceUrl,task:"transcribe",language:q.sourceLang==="auto"?null:q.sourceLang,chunk_level:"segment",max_segment_len:29,merge_chunks:true,version:"3"}),headers:{"X-Fal-Store-IO":"0","X-Fal-Object-Lifecycle-Preference":JSON.stringify({expiration_duration_seconds:3600})}});transcriptionId=tr.request_id||null;}catch(e){console.error("STUDIO_TRANSCRIPTION_SUBMIT",id,e.message);await pool.query("UPDATE video_transform_jobs SET error_json=$2,updated_at=now() WHERE id=$1",[id,JSON.stringify({subtitle_error:String(e.message).slice(0,500)})]);}
