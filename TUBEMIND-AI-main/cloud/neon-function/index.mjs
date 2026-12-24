@@ -430,6 +430,8 @@ async function handle(req){
  if(method==="POST"&&studioStart){const d=await body(req);return reply(await videoStudio.start(studioStart[1],d.quote_token,d.accepted_total_usd),202)}
  const studioStatus=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})$/);
  if(method==="GET"&&studioStatus){return reply(await videoStudio.poll(studioStatus[1]))}
+ const studioMedia=path.match(/^\\/api\\/video-studio\\/jobs\\/([a-f0-9]{32})\\/(preview|download)$/);
+ if(method==="GET"&&studioMedia){const r=await pool.query("SELECT output_object_key,output_size_bytes FROM video_transform_jobs WHERE id=$1 AND status='completed'",[studioMedia[1]]);if(!r.rowCount)return reply({error:"الفيديو الناتج غير جاهز بعد."},404);return mediaObjectResponse({object_key:r.rows[0].output_object_key,content_type:"video/mp4",size_bytes:Number(r.rows[0].output_size_bytes)},req,"tubemind-transformed.mp4",studioMedia[2]==="preview")}
  const studioSubtitles=path.match(/^\/api\/video-studio\/jobs\/([a-f0-9]{32})\/subtitles$/);
  if(method==="GET"&&studioSubtitles){return reply(await videoStudio.subtitles(studioSubtitles[1]))}
  const videoQuoteMatch=path.match(/^\/api\/jobs\/([a-f0-9]{32})\/media\/video-quote$/);
