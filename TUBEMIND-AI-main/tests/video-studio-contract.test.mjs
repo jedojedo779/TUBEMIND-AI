@@ -11,6 +11,8 @@ test("Neon function wires authenticated video studio routes", () => {
   assert.ok(index.includes("createVideoStudioService"));
   assert.ok(index.includes('path==="/video-studio"'));
   assert.ok(index.includes("studioUploadContent"));
+  assert.ok(index.includes("studioMedia"));
+  assert.ok(index.includes('path==="/legacy"'));
   assert.ok(index.includes("videoStudio.poll(item.id)"));
   assert.ok(index.includes('["POST","PUT"]'));
 });
@@ -19,6 +21,7 @@ test("video-to-video provider and output resolutions are configured", () => {
   assert.ok(service.includes("kling/v4/video-to-video/edit"));
   assert.ok(service.includes('resolution:q.quality==="4k"?"4k":"1080p"'));
   assert.ok(service.includes("keep_audio:true"));
+  assert.ok(service.includes("status=\'submitting\'"));
   assert.ok(service.includes("output.mp4"));
 });
 
