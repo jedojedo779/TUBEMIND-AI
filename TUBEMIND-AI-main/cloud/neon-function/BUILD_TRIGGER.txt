@@ -1,0 +1,1 @@
+Trigger the Neon Function bundling workflow after PR #21 was merged.

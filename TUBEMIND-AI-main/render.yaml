@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tubemind-ai-cloud
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: TUBEMIND_OWNER_PASSWORD
+        sync: false
+      - key: TUBEMIND_SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: TUBEMIND_ALLOW_EPHEMERAL_STORAGE
+        value: "false"
+      - key: TUBEMIND_AI_PROVIDER
+        value: disabled

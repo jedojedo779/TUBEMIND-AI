@@ -1,0 +1,13 @@
+{
+  "name": "tubemind-ai-neon-function",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@neon/functions": "^0.11.0",
+    "pg": "^8.16.3",
+    "@aws-sdk/client-s3": "^3.800.0"
+  }
+}
