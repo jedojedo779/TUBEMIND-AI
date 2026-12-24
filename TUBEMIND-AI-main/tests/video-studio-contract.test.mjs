@@ -52,7 +52,8 @@ test("automatic local speech recognition and translation are wired into the stud
     assert.ok(freeModule.includes(token), "missing automatic translation feature: " + token);
   }
 });
-\ntest("embedded browser JavaScript parses successfully", () => {
+
+test("embedded browser JavaScript parses successfully", () => {
   const start = freeModule.indexOf("<script>") + "<script>".length;
   const end = freeModule.indexOf("</script>", start);
   assert.ok(start >= "<script>".length && end > start, "browser script block exists");
