@@ -1,4 +1,4 @@
-export const videoStudioPage = `<!doctype html>
+export const videoStudioPage = String.raw`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
