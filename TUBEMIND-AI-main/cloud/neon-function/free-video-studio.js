@@ -1,0 +1,119 @@
+export const videoStudioPage = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TUBEMIND AI — Free Video Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#121b2b;--line:#293951;--text:#f3f6ff;--muted:#9baac0;--accent:#8b7cff;--cyan:#52d6d0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -15%,#28305a 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.65 system-ui,Segoe UI,Tahoma,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;padding:17px 5vw;border-bottom:1px solid var(--line);background:#0b1220cc;position:sticky;top:0;z-index:2;backdrop-filter:blur(14px)}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--accent),var(--cyan));display:grid;place-items:center;font-weight:900;color:#09111d;font-size:20px}
+h1{font-size:18px;margin:0}.tag,.muted,small{font-size:12px;color:var(--muted)}main{max-width:1180px;margin:28px auto;padding:0 18px}.intro{margin-bottom:20px}.intro h2{font-size:clamp(25px,4vw,36px);line-height:1.2;margin:0 0 8px}.intro p{color:var(--muted);margin:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(310px,.9fr);gap:16px}.panel{background:linear-gradient(160deg,#172338,#101827);border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:15px}.panel h3{font-size:17px;margin:0 0 13px}
+.upload{display:block;border:1px dashed #61749a;border-radius:13px;padding:23px;text-align:center;background:#101a2a;cursor:pointer}.upload strong{display:block}input[type=file]{display:none}
+input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit}.field{margin:12px 0}label{display:block;color:#c4cde0;font-size:13px;margin-bottom:6px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;gap:7px;flex-wrap:wrap}.chip{background:#0c1422;border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer;color:#d8e0ef;font:inherit}.chip.active{border-color:var(--accent);background:#282348;color:white}
+.preview{margin-top:12px;background:#05070c;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;position:relative}.preview canvas{width:100%;height:100%;object-fit:contain}.preview video{display:none}.empty{color:var(--muted);padding:20px;text-align:center}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.divider{height:1px;background:var(--line);margin:17px 0}.notice{border:1px solid #735e35;background:#292313;color:#f3d99b;border-radius:10px;padding:11px;margin-top:12px;font-size:12px}
+.info{border:1px solid #315d64;background:#10282b;color:#b9eeee;border-radius:10px;padding:11px;margin-top:12px;font-size:12px}
+.primary{width:100%;border:0;border-radius:11px;padding:12px;background:linear-gradient(100deg,var(--accent),#5c9bff);color:white;font:inherit;font-weight:800;cursor:pointer;margin-top:12px}.primary:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#293951;border:0;color:white;border-radius:8px;padding:9px 11px;cursor:pointer;font:inherit}.status{background:#0c1422;border:1px solid var(--line);padding:10px;border-radius:9px;margin-top:10px;white-space:pre-wrap}.hidden{display:none!important}.subtools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}}@media(max-width:520px){.fields{grid-template-columns:1fr}header{padding:14px}.panel{padding:14px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">T</div><div><h1>TUBEMIND AI</h1><div class="tag">FREE LOCAL VIDEO STUDIO</div></div></div><div class="muted" id="connection">معالجة محلية داخل المتصفح</div></header>
+<main><section class="intro"><h2>استوديو الفيديو المجاني</h2><p>أضف لمسات بصرية لفيديوك، حمّل الترجمة، وصدّر النتيجة مباشرة من جهازك.</p></section>
+<div class="layout">
+<section class="panel"><h3>١. الفيديو الأصلي</h3>
+<label class="upload" for="videoFile"><strong>＋ اختر فيديو من جهازك</strong><small>MP4 / MOV / WebM — لا يتم رفع الفيديو إلى أي خادم</small></label>
+<input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm">
+<div class="preview"><div class="empty" id="empty">ستظهر معاينة الفيديو هنا</div><video id="sourceVideo" playsinline crossorigin="anonymous"></video><canvas id="previewCanvas"></canvas></div>
+<div class="row" style="margin-top:10px"><button class="secondary" id="playBtn" disabled>تشغيل / إيقاف</button><span class="muted" id="videoMeta">لم يتم اختيار فيديو</span></div>
+<div class="divider"></div><h3>٢. اختر التأثير</h3>
+<div class="chips" id="styles">
+<button class="chip active" data-style="anime">Anime</button><button class="chip" data-style="3d">3D</button><button class="chip" data-style="cartoon">Cartoon</button><button class="chip" data-style="cinematic">سينمائي</button><button class="chip" data-style="realistic">واقعي محسّن</button><button class="chip" data-style="original">بدون تأثير</button></div>
+<div class="fields"><div class="field"><label for="resolution">دقة التصدير</label><select id="resolution"><option value="source">نفس دقة الفيديو</option><option value="1080">1080p</option><option value="2160">4K (2160p)</option></select></div><div class="field"><label for="strength">قوة التأثير</label><select id="strength"><option value="soft">خفيف</option><option value="medium" selected>متوسط</option><option value="strong">قوي</option></select></div></div>
+<div class="field"><label for="extra">ملاحظات إضافية (للتنظيم فقط)</label><input id="extra" type="text" placeholder="مثال: ألوان دافئة وتباين أعلى"></div>
+<div class="notice">التأثيرات هنا فلاتر بصرية محلية وليست إعادة توليد للفيديو بالذكاء الاصطناعي. خيار 4K يرفع دقة الإخراج وقد لا يضيف تفاصيل حقيقية.</div>
+</section>
+<section class="panel"><h3>٣. الترجمة على الفيديو</h3>
+<div class="field"><label for="originalSubs">ملف الترجمة الأصلية (SRT أو VTT)</label><label class="upload" for="originalSubs">＋ تحميل ملف الترجمة الأصلية</label><input id="originalSubs" type="file" accept=".srt,.vtt,text/vtt"></div>
+<div class="field"><label for="translatedSubs">ملف الترجمة المترجمة (SRT أو VTT)</label><label class="upload" for="translatedSubs">＋ تحميل ملف الترجمة المترجمة</label><input id="translatedSubs" type="file" accept=".srt,.vtt,text/vtt"></div>
+<div class="fields"><div class="field"><label for="subtitleMode">عرض الترجمة</label><select id="subtitleMode"><option value="both">الأصلية + المترجمة</option><option value="original">الأصلية فقط</option><option value="translated">المترجمة فقط</option><option value="off">بدون ترجمة</option></select></div><div class="field"><label for="subtitleSize">حجم الخط</label><select id="subtitleSize"><option value="18">صغير</option><option value="24" selected>متوسط</option><option value="32">كبير</option></select></div></div>
+<div class="fields"><div class="field"><label for="subtitleColor">لون الترجمة</label><select id="subtitleColor"><option value="#ffffff">أبيض</option><option value="#ffe66d">أصفر</option><option value="#8deaff">سماوي</option></select></div><div class="field"><label for="subtitleLang">لغة الملف المترجم</label><select id="subtitleLang"><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="other">لغة أخرى</option></select></div></div>
+<div class="subtools"><button class="secondary" id="toggleSubs">إخفاء / إظهار الترجمة</button><button class="secondary" id="clearSubs">مسح ملفات الترجمة</button></div>
+<div class="info">يمكنك تحميل ملفات SRT/VTT جاهزة. لا يتم إنشاء تفريغ صوتي أو ترجمة آلية في هذه النسخة المجانية؛ يمكنك استخدام ملفات الترجمة الموجودة لديك.</div>
+<div class="divider"></div><h3>٤. تصدير الفيديو</h3>
+<div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
+<button class="primary" id="exportBtn" disabled>تصدير الفيديو على جهازي</button><div class="status" id="status">اختر فيديو للبدء. لا تحتاج إلى حساب أو مفاتيح API أو بطاقة بنكية.</div>
+<div id="result" class="hidden"><h3>الفيديو الناتج</h3><video id="outputVideo" controls playsinline style="width:100%;border-radius:12px"></video><div class="subtools"><a id="downloadLink" class="secondary" download="tubemind-free-video.webm" style="text-decoration:none">تنزيل WebM</a></div></div>
+</section></div></main>
+<script>
+(()=> {
+const $=id=>document.getElementById(id),video=$("sourceVideo"),canvas=$("previewCanvas"),ctx=canvas.getContext("2d"),preview=$("previewCanvas").getContext("2d");
+let file=null,style="anime",original=[],translated=[],showSubs=true,raf=0,recording=false,outputUrl="";
+const styles={
+ anime:{filter:"saturate(1.55) contrast(1.18) brightness(1.04)",pixel:.78},
+ "3d":{filter:"saturate(1.28) contrast(1.12) brightness(1.03)",pixel:1},
+ cartoon:{filter:"saturate(1.85) contrast(1.42)",pixel:.58},
+ cinematic:{filter:"saturate(.82) contrast(1.28) brightness(.96)",pixel:1},
+ realistic:{filter:"saturate(1.08) contrast(1.08) brightness(1.02)",pixel:1},
+ original:{filter:"none",pixel:1}
+};
+function parseSubs(text){
+ const clean=text.replace(/^\uFEFF/,"").replace(/\r/g,"").replace(/^WEBVTT[^\n]*\n/,"");
+ return clean.split(/\n\s*\n/).map(block=>{const lines=block.trim().split("\n"),ti=lines.findIndex(x=>x.includes("-->"));if(ti<0)return null;const m=lines[ti].match(/(\d{1,2}:)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{1,2}:)?(\d{2}):(\d{2})[,.](\d{3})/);if(!m)return null;const sec=(h,min,ss,ms)=>(Number(h||0)*3600+Number(min)*60+Number(ss)+Number(ms)/1000);return{start:sec(m[1]?.slice(0,-1),m[2],m[3],m[4]),end:sec(m[5]?.slice(0,-1),m[6],m[7],m[8]),text:lines.slice(ti+1).join(" ").replace(/<[^>]*>/g,"").trim()};}).filter(x=>x&&x.text&&x.end>x.start);
+}
+async function readSub(fileInput,target){const f=fileInput.files?.[0];if(!f){if(target==="original")original=[];else translated=[];return;}const parsed=parseSubs(await f.text());if(target==="original")original=parsed;else translated=parsed;$("status").textContent="تم تحميل "+parsed.length+" مقطع ترجمة.";}
+function activeLines(){
+ const t=video.currentTime||0,mode=$("subtitleMode").value,items=[];
+ if(showSubs&&["both","original"].includes(mode))items.push(...original.filter(x=>t>=x.start&&t<=x.end).map(x=>x.text));
+ if(showSubs&&["both","translated"].includes(mode))items.push(...translated.filter(x=>t>=x.start&&t<=x.end).map(x=>x.text));
+ return items.slice(0,2);
+}
+function draw(target,withEffects=true){
+ if(!video.videoWidth||!video.videoHeight)return;
+ const w=target.width,h=target.height,eff=styles[style]||styles.original;
+ target.save();target.clearRect(0,0,w,h);
+ const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale,dx=(w-dw)/2,dy=(h-dh)/2;
+ target.filter=withEffects?eff.filter:"none";
+ if(withEffects&&eff.pixel<1){
+  const sw=Math.max(2,Math.round(dw*eff.pixel)),sh=Math.max(2,Math.round(dh*eff.pixel));
+  const tmp=document.createElement("canvas");tmp.width=sw;tmp.height=sh;const tc=tmp.getContext("2d");tc.filter=eff.filter;tc.drawImage(video,0,0,sw,sh);target.filter="none";target.imageSmoothingEnabled=false;target.drawImage(tmp,dx,dy,dw,dh);target.imageSmoothingEnabled=true;
+ }else target.drawImage(video,dx,dy,dw,dh);
+ target.filter="none";
+ const lines=activeLines();if(lines.length){const size=Number($("subtitleSize").value),color=$("subtitleColor").value;target.font="700 "+size+"px system-ui, sans-serif";target.textAlign="center";target.textBaseline="bottom";const gap=size*.45,heights=lines.length*(size*1.5)+(lines.length-1)*gap;let y=h-Math.max(24,h*.055);for(let i=lines.length-1;i>=0;i--){const txt=lines[i],max=w*.88;let out=txt;while(target.measureText(out).width>max&&out.length>4)out=out.slice(0,-2)+"…";const tw=target.measureText(out).width+28,th=size*1.55,x=(w-tw)/2;target.fillStyle="rgba(0,0,0,.72)";target.fillRect(x,y-th+5,tw,th);target.fillStyle=color;target.shadowColor="#000";target.shadowBlur=2;target.fillText(out,w/2,y-4);target.shadowBlur=0;y-=th+gap;}}
+ target.restore();
+}
+function dimensions(){
+ const srcW=video.videoWidth,srcH=video.videoHeight,choice=$("resolution").value;if(choice==="source")return{w:srcW,h:srcH};const max=Number(choice),scale=Math.min(max/Math.max(srcW,srcH),1.0);if(choice==="2160")return{w:Math.round(srcW/Math.max(srcW,srcH)*max),h:Math.round(srcH/Math.max(srcW,srcH)*max)};return{w:Math.round(srcW*scale),h:Math.round(srcH*scale)};
+}
+function loop(){if(video.readyState>=2){draw(ctx,true);}raf=requestAnimationFrame(loop);}
+function update(){if(!file)return;draw(ctx,true);}
+$("styles").addEventListener("click",e=>{const b=e.target.closest("[data-style]");if(!b)return;style=b.dataset.style;document.querySelectorAll("#styles .chip").forEach(x=>x.classList.toggle("active",x===b));update();});
+$("videoFile").addEventListener("change",()=>{file=$("videoFile").files[0];if(!file)return;if(outputUrl)URL.revokeObjectURL(outputUrl);video.src=URL.createObjectURL(file);video.load();$("empty").classList.add("hidden");$("status").textContent="تم اختيار الفيديو. المعالجة ستتم محليًا على جهازك.";});
+video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;$("videoMeta").textContent=w+"×"+h+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();});
+$("playBtn").onclick=()=>video.paused?video.play():video.pause();
+["resolution","strength","subtitleMode","subtitleSize","subtitleColor"].forEach(id=>$(id).addEventListener("change",update));
+$("originalSubs").addEventListener("change",()=>readSub($("originalSubs"),"original").then(update));
+$("translatedSubs").addEventListener("change",()=>readSub($("translatedSubs"),"translated").then(update));
+$("toggleSubs").onclick=()=>{showSubs=!showSubs;$("toggleSubs").textContent=showSubs?"إخفاء الترجمة":"إظهار الترجمة";update();};
+$("clearSubs").onclick=()=>{original=[];translated=[];$("originalSubs").value="";$("translatedSubs").value="";update();};
+$("exportBtn").onclick=async()=>{
+ if(!file||recording)return;const d=dimensions();if(d.w<2||d.h<2)return;
+ const out=document.createElement("canvas");out.width=d.w;out.height=d.h;const octx=out.getContext("2d");
+ const stream=out.captureStream(30),media=video.captureStream?video.captureStream():null;
+ if(media){for(const track of media.getAudioTracks())stream.addTrack(track);}
+ const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(x=>MediaRecorder.isTypeSupported(x));
+ if(!mime){$("status").textContent="المتصفح لا يدعم تصدير WebM. جرّب Chrome أو Edge محدثًا.";return;}
+ const chunks=[];let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:d.w>=3840?18000000:d.w>=1920?9000000:4500000});}catch(e){$("status").textContent="تعذر بدء التصدير: "+e.message;return;}
+ recording=true;$("exportBtn").disabled=true;$("status").textContent="جارٍ تصدير الفيديو محليًا… اترك الصفحة مفتوحة حتى ينتهي.";
+ let drawId=0;const render=()=>{if(video.readyState>=2)draw(octx,true);if(recording)drawId=requestAnimationFrame(render);};
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+ recorder.onerror=e=>{$("status").textContent="حدث خطأ أثناء التصدير.";recording=false;$("exportBtn").disabled=false;};
+ recorder.onstop=()=>{cancelAnimationFrame(drawId);recording=false;stream.getTracks().forEach(t=>t.stop());if(outputUrl)URL.revokeObjectURL(outputUrl);const blob=new Blob(chunks,{type:mime});outputUrl=URL.createObjectURL(blob);$("outputVideo").src=outputUrl;$("downloadLink").href=outputUrl;$("result").classList.remove("hidden");$("status").textContent="اكتمل التصدير. حجم الملف: "+(blob.size/1024/1024).toFixed(1)+" MB";$("exportBtn").disabled=false;};
+ try{video.currentTime=0;await video.play();render();recorder.start(1000);video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};}catch(e){recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;}
+};
+window.addEventListener("beforeunload",()=>{cancelAnimationFrame(raf);if(outputUrl)URL.revokeObjectURL(outputUrl);});
+})();
+</script></body></html>`;
