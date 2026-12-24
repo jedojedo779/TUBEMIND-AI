@@ -4,50 +4,44 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const index = await readFile(new URL("cloud/neon-function/index.mjs", root), "utf8");
-const service = await readFile(new URL("cloud/neon-function/video-studio.js", root), "utf8");
-const page = await readFile(new URL("../../video-studio/index.html", import.meta.url), "utf8");
+const freeModule = await readFile(new URL("cloud/neon-function/free-video-studio.js", root), "utf8");
+const standalone = await readFile(new URL("../../video-studio/index.html", import.meta.url), "utf8");
 
-test("Neon function wires authenticated video studio routes", () => {
-  assert.ok(index.includes("createVideoStudioService"));
+test("primary routes serve the local free studio", () => {
   assert.ok(index.includes('path==="/video-studio"'));
-  assert.ok(index.includes("studioUploadContent"));
-  assert.ok(index.includes("studioMedia"));
+  assert.ok(index.includes('path==="/"'));
   assert.ok(index.includes('path==="/legacy"'));
-  assert.ok(index.includes("videoStudio.poll(item.id)"));
-  assert.ok(index.includes('["POST","PUT"]'));
+  assert.ok(index.includes("./free-video-studio.js"));
+  assert.ok(index.includes("hosted video conversion routes are disabled"));
+  assert.ok(!index.includes("createVideoStudioService"));
 });
 
-test("video-to-video provider and output resolutions are configured", () => {
-  assert.ok(service.includes("kling/v4/video-to-video/edit"));
-  assert.ok(service.includes('resolution:q.quality==="4k"?"4k":"1080p"'));
-  assert.ok(service.includes("keep_audio:true"));
-  assert.ok(service.includes("status=\'submitting\'"));
-  assert.ok(service.includes("output.mp4"));
+test("free studio performs video effects and export in the browser", () => {
+  for (const token of ["Anime", "3D", "Cartoon", "سينمائي", "واقعي", "MediaRecorder", "captureStream", "video/webm"]) {
+    assert.ok(freeModule.includes(token), "missing free studio feature: " + token);
+    assert.ok(standalone.includes(token), "missing standalone feature: " + token);
+  }
+  assert.ok(freeModule.includes("لا يتم رفع الفيديو إلى أي خادم"));
+  assert.ok(freeModule.includes("ليست إعادة توليد للفيديو بالذكاء الاصطناعي"));
 });
 
-test("provider constraints and explicit cost confirmation are enforced", () => {
-  assert.ok(service.includes("duration<3||duration>30.05"));
-  assert.ok(service.includes("width<700||height<700"));
-  assert.ok(service.includes("300*1024*1024"));
-  assert.ok(service.includes("0.141"));
-  assert.ok(service.includes("0.329"));
-  assert.ok(service.includes("Number(accepted)-q.total"));
+test("subtitle import, modes, and caption rendering are available locally", () => {
+  for (const token of [".srt", ".vtt", "originalSubs", "translatedSubs", "subtitleMode", "showSubs", "WEBVTT", "activeLines"]) {
+    assert.ok(freeModule.includes(token), "missing subtitle feature: " + token);
+  }
 });
 
-test("subtitle modes, timestamped transcription, and selected-language translation exist", () => {
-  for (const mode of ["both", "original", "translated", "off"]) assert.ok(service.includes('"'+mode+'"'));
-  assert.ok(service.includes("fal-ai/wizper"));
-  assert.ok(service.includes("timestamp"));
-  assert.ok(service.includes("subtitle_translator"));
-  assert.ok(service.includes("target_language"));
+test("the free studio has no paid provider or cloud storage dependency", () => {
+  assert.ok(index.includes("Paid fal.ai processing is disabled in the free edition"));
+  assert.ok(!freeModule.includes("FAL_KEY"));
+  assert.ok(!freeModule.includes("CLOUDFLARE_API_TOKEN"));
+  assert.ok(!freeModule.includes("AWS_ACCESS_KEY_ID"));
+  assert.ok(!freeModule.includes("Neon Object Storage"));
+  assert.ok(!index.includes("videoStudio.poll(item.id)"));
 });
 
-test("studio interface exposes upload, styles, resolution, language and hide controls", () => {
-  for (const label of ["Anime", "3D Animation", "Cartoon", "Cinematic", "Realistic", "4K Native"]) assert.ok(page.includes(label));
-  assert.ok(page.includes("showSubs"));
-  assert.ok(page.includes("tubemindVideoStudioJob"));
-  assert.ok(page.includes("targetLang"));
-  assert.ok(page.includes("تنزيل الترجمة VTT"));
-  assert.ok(!page.includes("FAL_KEY"));
-  assert.ok(!page.includes("CLOUDFLARE_API_TOKEN"));
+test("the UI clearly discloses output and quality limitations", () => {
+  for (const token of ["WebM", "4K", "لا يتم إنشاء تفريغ صوتي أو ترجمة آلية", "لا يضيف تفاصيل حقيقية"]) {
+    assert.ok(freeModule.includes(token));
+  }
 });
