@@ -84,7 +84,7 @@ function draw(target,withEffects=true){
  target.save();target.clearRect(0,0,w,h);
  const isStylized=withEffects&&["anime","cartoon","3d"].includes(style);
  if(isStylized){
-  const factor=style==="anime"?.52:style==="cartoon"?.38:.72;
+  const factor=(style==="anime"?.52:style==="cartoon"?.38:.72)*(strength>1?.9:strength<.8?1.12:1);
   const sw=Math.max(2,Math.round(dw*factor)),sh=Math.max(2,Math.round(dh*factor));
   const tmp=document.createElement("canvas");tmp.width=sw;tmp.height=sh;
   const tc=tmp.getContext("2d",{willReadFrequently:true});
@@ -92,7 +92,7 @@ function draw(target,withEffects=true){
   tc.drawImage(video,0,0,sw,sh);
   if(style!=="3d"){
    const frame=tc.getImageData(0,0,sw,sh),p=frame.data;
-   const levels=style==="anime"?5:6,step=255/(levels-1);
+   const levels=style==="anime"?Math.max(3,Math.round(7-strength*2)):Math.max(4,Math.round(8-strength*2)),step=255/(levels-1);
    const lum=new Float32Array(sw*sh);
    for(let i=0,j=0;i<p.length;i+=4,j++){
     const r=p[i],g=p[i+1],b=p[i+2];lum[j]=.2126*r+.7152*g+.0722*b;
