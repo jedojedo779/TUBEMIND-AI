@@ -25,8 +25,8 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <main><section class="intro"><h2>استوديو الفيديو المجاني</h2><p>أضف لمسات بصرية لفيديوك، حمّل الترجمة، وصدّر النتيجة مباشرة من جهازك.</p></section>
 <div class="layout">
 <section class="panel"><h3>١. الفيديو الأصلي</h3>
-<label class="upload" for="videoFile"><strong>＋ اختر فيديو من جهازك</strong><small>MP4 / MOV / WebM — لا يتم رفع الفيديو إلى أي خادم</small></label>
-<input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/webm">
+<div class="upload" id="videoDropZone"><strong>＋ اختر فيديو من جهازك</strong><small>MP4 / MOV / WebM وأي صيغة فيديو يدعمها المتصفح — المعالجة محلية</small><div style="margin-top:12px"><button type="button" class="secondary" id="chooseVideoBtn">استعراض ملفات الجهاز</button></div><small id="filePickHint" aria-live="polite">اضغط الزر لاختيار ملف، أو اسحب الفيديو وأفلته هنا</small></div>
+<input id="videoFile" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
 <div class="preview"><div class="empty" id="empty">ستظهر معاينة الفيديو هنا</div><video id="sourceVideo" playsinline crossorigin="anonymous"></video><canvas id="previewCanvas"></canvas></div>
 <div class="row" style="margin-top:10px"><button class="secondary" id="playBtn" disabled>تشغيل / إيقاف</button><span class="muted" id="videoMeta">لم يتم اختيار فيديو</span></div>
 <div class="divider"></div><h3>٢. اختر التأثير</h3>
@@ -139,7 +139,27 @@ function dimensions(){
 function loop(){if(video.readyState>=2){draw(ctx,true);}raf=requestAnimationFrame(loop);}
 function update(){if(!file)return;draw(ctx,true);}
 $("styles").addEventListener("click",e=>{const b=e.target.closest("[data-style]");if(!b)return;style=b.dataset.style;document.querySelectorAll("#styles .chip").forEach(x=>x.classList.toggle("active",x===b));update();});
-$("videoFile").addEventListener("change",()=>{file=$("videoFile").files[0];if(!file)return;if(outputUrl)URL.revokeObjectURL(outputUrl);video.src=URL.createObjectURL(file);video.load();$("empty").classList.add("hidden");$("status").textContent="تم اختيار الفيديو. المعالجة ستتم محليًا على جهازك.";});
+function acceptVideo(selected){
+ if(!selected)return;
+ if(!selected.type.startsWith("video/")&&!/\\.(mp4|mov|webm|m4v|mkv|avi)$/i.test(selected.name||"")){
+  previewStatus("الملف المحدد لا يبدو ملف فيديو. اختر ملف فيديو بصيغة مدعومة.");return;
+ }
+ file=selected;
+ if(outputUrl){URL.revokeObjectURL(outputUrl);outputUrl="";}
+ const localUrl=URL.createObjectURL(selected);
+ video.pause();video.removeAttribute("src");video.load();video.src=localUrl;video.load();
+ $("empty").classList.add("hidden");
+ $("videoMeta").textContent="جارٍ تحميل الفيديو…";
+ $("filePickHint").textContent="تم اختيار: "+selected.name;
+ previewStatus("تم اختيار الفيديو من جهازك. جارٍ تجهيز المعاينة محليًا…");
+ $("playBtn").disabled=false;
+}
+$("chooseVideoBtn").addEventListener("click",()=>{$("videoFile").click();});
+$("videoDropZone").addEventListener("click",e=>{if(e.target.closest("button"))return;$("videoFile").click();});
+$("videoFile").addEventListener("change",()=>{const selected=$("videoFile").files?.[0];acceptVideo(selected);});
+["dragenter","dragover"].forEach(type=>$("videoDropZone").addEventListener(type,e=>{e.preventDefault();e.stopPropagation();$("videoDropZone").style.borderColor="var(--accent)";}));
+["dragleave","drop"].forEach(type=>$("videoDropZone").addEventListener(type,e=>{e.preventDefault();e.stopPropagation();$("videoDropZone").style.borderColor="";}));
+$("videoDropZone").addEventListener("drop",e=>{const selected=e.dataTransfer?.files?.[0];acceptVideo(selected);});
 function previewStatus(message){$("status").textContent=message;const inline=$("autoStatus");if(inline)inline.textContent=message;}
 function mediaError(){const e=video.error;const details=e?("رمز الخطأ "+e.code+(e.message?" — "+e.message:"")):"تعذر فك ترميز الفيديو";previewStatus("تعذر تشغيل الفيديو داخل المتصفح: "+details+". جرّب حفظه بصيغة MP4 بترميز H.264 ثم أعد اختياره.");}
 video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;document.querySelector(".preview").style.aspectRatio=w+"/"+h;$("videoMeta").textContent=w+"×"+h+" • "+(w>h?"أفقي":h>w?"رأسي":"مربع")+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("autoTranslateBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
