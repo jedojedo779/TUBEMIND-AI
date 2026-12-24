@@ -13,7 +13,7 @@ h1{font-size:18px;margin:0}.tag,.muted,small{font-size:12px;color:var(--muted)}m
 .upload{display:block;border:1px dashed #61749a;border-radius:13px;padding:23px;text-align:center;background:#101a2a;cursor:pointer}.upload strong{display:block}input[type=file]{display:none}
 input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px;font:inherit}.field{margin:12px 0}label{display:block;color:#c4cde0;font-size:13px;margin-bottom:6px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chips{display:flex;gap:7px;flex-wrap:wrap}.chip{background:#0c1422;border:1px solid var(--line);border-radius:9px;padding:8px 11px;cursor:pointer;color:#d8e0ef;font:inherit}.chip.active{border-color:var(--accent);background:#282348;color:white}
-.preview{margin-top:12px;background:#05070c;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;position:relative}.preview canvas{width:100%;height:100%;object-fit:contain}.preview video{display:none}.empty{color:var(--muted);padding:20px;text-align:center}
+.preview{margin-top:12px;background:#05070c;border-radius:12px;overflow:hidden;min-height:180px;max-height:70vh;display:grid;place-items:center;position:relative;padding:8px}.preview canvas{display:block;width:auto;height:auto;max-width:100%;max-height:68vh;object-fit:contain}.preview video{display:none}.empty{color:var(--muted);padding:20px;text-align:center}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center}.divider{height:1px;background:var(--line);margin:17px 0}.notice{border:1px solid #735e35;background:#292313;color:#f3d99b;border-radius:10px;padding:11px;margin-top:12px;font-size:12px}
 .info{border:1px solid #315d64;background:#10282b;color:#b9eeee;border-radius:10px;padding:11px;margin-top:12px;font-size:12px}
 .primary{width:100%;border:0;border-radius:11px;padding:12px;background:linear-gradient(100deg,var(--accent),#5c9bff);color:white;font:inherit;font-weight:800;cursor:pointer;margin-top:12px}.primary:disabled{opacity:.5;cursor:not-allowed}
@@ -32,7 +32,7 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="divider"></div><h3>٢. اختر التأثير</h3>
 <div class="chips" id="styles">
 <button class="chip active" data-style="anime">Anime</button><button class="chip" data-style="3d">3D</button><button class="chip" data-style="cartoon">Cartoon</button><button class="chip" data-style="cinematic">سينمائي</button><button class="chip" data-style="realistic">واقعي محسّن</button><button class="chip" data-style="original">بدون تأثير</button></div>
-<div class="fields"><div class="field"><label for="resolution">دقة التصدير</label><select id="resolution"><option value="source">نفس دقة الفيديو</option><option value="1080">1080p</option><option value="2160">4K (2160p)</option></select></div><div class="field"><label for="strength">قوة التأثير</label><select id="strength"><option value="soft">خفيف</option><option value="medium" selected>متوسط</option><option value="strong">قوي</option></select></div></div>
+<div class="fields"><div class="field"><label for="resolution">دقة التصدير</label><select id="resolution"><option value="source">الأبعاد الأصلية كما هي</option><option value="1080">1080p (1920 على الضلع الأطول)</option><option value="2160">4K (3840 على الضلع الأطول)</option></select></div><div class="field"><label for="strength">قوة التأثير</label><select id="strength"><option value="soft">خفيف</option><option value="medium" selected>متوسط</option><option value="strong">قوي</option></select></div></div>
 <div class="field"><label for="extra">ملاحظات إضافية (للتنظيم فقط)</label><input id="extra" type="text" placeholder="مثال: ألوان دافئة وتباين أعلى"></div>
 <div class="notice">التأثيرات هنا فلاتر بصرية محلية وليست إعادة توليد للفيديو بالذكاء الاصطناعي. خيار 4K يرفع دقة الإخراج وقد لا يضيف تفاصيل حقيقية.</div>
 </section>
@@ -125,7 +125,10 @@ function draw(target,withEffects=true){
  target.restore();
 }
 function dimensions(){
- const srcW=video.videoWidth,srcH=video.videoHeight,choice=$("resolution").value;if(choice==="source")return{w:srcW,h:srcH};const max=Number(choice),scale=Math.min(max/Math.max(srcW,srcH),1.0);if(choice==="2160")return{w:Math.round(srcW/Math.max(srcW,srcH)*max),h:Math.round(srcH/Math.max(srcW,srcH)*max)};return{w:Math.round(srcW*scale),h:Math.round(srcH*scale)};
+ const srcW=video.videoWidth,srcH=video.videoHeight,choice=$("resolution").value;
+ if(choice==="source")return{w:srcW,h:srcH};
+ const longSide=choice==="1080"?1920:3840,scale=longSide/Math.max(srcW,srcH);
+ return{w:Math.max(2,Math.round(srcW*scale)),h:Math.max(2,Math.round(srcH*scale))};
 }
 function loop(){if(video.readyState>=2){draw(ctx,true);}raf=requestAnimationFrame(loop);}
 function update(){if(!file)return;draw(ctx,true);}
@@ -133,7 +136,7 @@ $("styles").addEventListener("click",e=>{const b=e.target.closest("[data-style]"
 $("videoFile").addEventListener("change",()=>{file=$("videoFile").files[0];if(!file)return;if(outputUrl)URL.revokeObjectURL(outputUrl);video.src=URL.createObjectURL(file);video.load();$("empty").classList.add("hidden");$("status").textContent="تم اختيار الفيديو. المعالجة ستتم محليًا على جهازك.";});
 function previewStatus(message){$("status").textContent=message;}
 function mediaError(){const e=video.error;const details=e?("رمز الخطأ "+e.code+(e.message?" — "+e.message:"")):"تعذر فك ترميز الفيديو";previewStatus("تعذر تشغيل الفيديو داخل المتصفح: "+details+". جرّب حفظه بصيغة MP4 بترميز H.264 ثم أعد اختياره.");}
-video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;$("videoMeta").textContent=w+"×"+h+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
+video.addEventListener("loadedmetadata",()=>{const w=video.videoWidth,h=video.videoHeight;canvas.width=w;canvas.height=h;document.querySelector(".preview").style.aspectRatio=w+"/"+h;$("videoMeta").textContent=w+"×"+h+" • "+(w>h?"أفقي":h>w?"رأسي":"مربع")+" • "+Math.round(video.duration)+" ثانية";$("playBtn").disabled=false;$("exportBtn").disabled=false;$("empty").classList.add("hidden");cancelAnimationFrame(raf);loop();previewStatus("تمت قراءة بيانات الفيديو. جارٍ تجهيز المعاينة…");});
 video.addEventListener("loadeddata",()=>{try{draw(ctx,true);previewStatus("الفيديو جاهز للمعاينة.");}catch(e){mediaError();}});
 video.addEventListener("canplay",()=>{try{draw(ctx,true);}catch(e){mediaError();}});
 video.addEventListener("playing",()=>previewStatus("الفيديو يعمل — المعاينة مباشرة على جهازك."));
