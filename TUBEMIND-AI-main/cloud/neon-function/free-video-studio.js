@@ -171,10 +171,17 @@ $("exportBtn").onclick=async()=>{
 let autoBusy=false,asrPipeline=null,translationPipeline=null;
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
 async function loadLocalModels(){
- if(!window.__tubemindTransformers){previewStatus("جارٍ تحميل مكتبة النماذج المجانية…");window.__tubemindTransformers=import(MODEL_MODULE);}
+ if(!window.__tubemindTransformers){previewStatus("الخطوة 1/4: تحميل مكتبة الذكاء الاصطناعي…");window.__tubemindTransformers=import(MODEL_MODULE);}
  const tr=await window.__tubemindTransformers;
- if(!asrPipeline){previewStatus("جارٍ تنزيل نموذج التعرف على الكلام لأول مرة…");asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("نموذج الكلام: "+p.status+(p.progress?" — "+Math.round(p.progress)+"%":""));}});}
- if(!translationPipeline){previewStatus("جارٍ تنزيل نموذج الترجمة لأول مرة…");translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("نموذج الترجمة: "+p.status+(p.progress?" — "+Math.round(p.progress)+"%":""));}});}
+ if(!asrPipeline){
+  previewStatus("الخطوة 2/4: تنزيل نموذج التعرف على الكلام…");
+  asrPipeline=await tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الكلام: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+ }
+ previewStatus("تم تحميل نموذج الكلام. جارٍ تجهيز نموذج الترجمة…");
+ if(!translationPipeline){
+  translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+ }
+ previewStatus("اكتمل تحميل النموذجين. جارٍ بدء معالجة الفيديو…");
  return tr;
 }
 async function extractMono16k(){
@@ -235,11 +242,16 @@ async function runAutomaticSubtitles(){
   const audio=await extractMono16k();
   const seconds=audio.length/16000;
   if(!audio.length)throw new Error("لم يتم العثور على مسار صوت قابل للقراءة في الفيديو.");
-  previewStatus("جارٍ تحويل الكلام إلى نص. قد تستغرق العملية وقتًا حسب طول الفيديو وإمكانيات جهازك…");
-  const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"});
-  const chunks=(speech.chunks||[]).filter(c=>c.text&&c.timestamp&&Number.isFinite(c.timestamp[0]));
-  if(!chunks.length)throw new Error("لم يتمكن النموذج من استخراج مقاطع كلام بتوقيت واضح. جرّب فيديو بصوت أوضح.");
+  previewStatus("الخطوة 3/4: تحويل الصوت إلى نص… مدة الصوت "+Math.round(seconds)+" ثانية. قد تستغرق هذه الخطوة عدة دقائق.");
+  const speechLanguages={arb_Arab:"arabic",eng_Latn:"english",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
+  const speech=await asrPipeline(audio,{chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe",language:speechLanguages[$("speechLang").value]||"arabic"});
+  let chunks=(speech.chunks||[]).filter(c=>c.text&&Array.isArray(c.timestamp)&&Number.isFinite(Number(c.timestamp[0])));
+  if(!chunks.length&&speech.text&&speech.text.trim()){
+   chunks=[{text:speech.text.trim(),timestamp:[0,seconds]}];
+  }
+  if(!chunks.length)throw new Error("انتهى التعرف على الصوت لكن النموذج لم يُرجع نصًا. راجع اختيار لغة الكلام وتأكد أن الفيديو يحتوي على صوت واضح.");
   const src=nllbLang($("speechLang").value),dst=nllbLang($("autoTargetLang").value);
+  previewStatus("تم استخراج "+chunks.length+" مقطع كلام. الخطوة 4/4: ترجمة النصوص…");
   const generated=[];
   for(let i=0;i<chunks.length;i++){
    const c=chunks[i],start=Math.max(0,Number(c.timestamp[0])||0),end=Number(c.timestamp[1]);
