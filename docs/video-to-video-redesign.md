@@ -29,7 +29,7 @@ The selected endpoint is `kling/v4/video-to-video/edit`. Its published constrain
 - Input file size: up to 300 MB.
 - Output: 720p, 1080p, or native 4K; this product exposes 1080p and 4K.
 
-Published rates are USD $0.141 per billable second at 1080p and $0.329 per billable second at 4K. Billable seconds are input plus output duration, with a minimum of twice output duration. The current quote assumes output duration equals input duration and uses twice the input duration as a conservative estimate. The user must approve the estimate before the paid queue request is submitted. Provider billing can differ if actual output duration differs.
+Published rates are USD $0.141 per billable second at 1080p and $0.329 per billable second at 4K. Billable seconds are input plus output duration, with a minimum of twice output duration. The current quote assumes output duration equals input duration and uses twice the input duration as an estimate. The user must approve the estimate before the paid queue request is submitted. Provider billing can differ if actual output duration differs. The estimate covers Kling video generation only; Whisper transcription and Cloudflare translation charges are separate and are disclosed in the confirmation.
 
 ## Server configuration required
 
@@ -38,7 +38,7 @@ Published rates are USD $0.141 per billable second at 1080p and $0.329 per billa
 - `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with access to the configured Workers AI model for translated captions.
 - Existing owner login and session secrets.
 
-No secrets are stored in the browser or committed to the repository. If Workers AI is not configured, the server refuses paid jobs that request translated or bilingual captions before submitting the generation request. Original-only captions require fal transcription but not the translation model.
+No secrets are stored in the browser or committed to the repository. The uploaded source is stored in private Neon Object Storage and sent to fal.ai through a time-limited signed URL for inference; users should avoid uploading sensitive material unless they accept the provider's data-processing terms. If Workers AI is not configured, the server refuses paid jobs that request translated or bilingual captions before submitting the generation request. Original-only captions require fal transcription but not the translation model.
 
 ## Subtitle behavior
 
