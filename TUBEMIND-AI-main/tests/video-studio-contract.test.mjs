@@ -12,7 +12,7 @@ test("primary routes serve the local free studio", () => {
   assert.ok(index.includes('path==="/"'));
   assert.ok(index.includes('path==="/legacy"'));
   assert.ok(index.includes("./free-video-studio.js"));
-  assert.ok(index.includes("hosted video conversion routes are disabled"));
+  assert.ok(index.includes("Hosted video processing is disabled in the free edition"));
   assert.ok(!index.includes("createVideoStudioService"));
 });
 
