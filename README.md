@@ -2,28 +2,34 @@
 
 TUBEMIND AI is being redesigned as a private AI video-to-video studio.
 
-## New product workflow
+## Video studio
 
-- Upload an existing video and preview it.
-- Transform its visual style: Anime, 3D Animation, Cartoon, Cinematic, or Realistic.
-- Choose 1080p or 4K when supported by the actual generation provider.
-- Transcribe speech, detect or select its original language, and translate to a user-selected language.
-- Choose original subtitles, translated subtitles, both, or no subtitles.
-- Hide subtitles or customize their size, color, and position.
-- Export the transformed video and subtitle tracks.
+Open the integrated studio at `/video-studio` after signing in with the existing owner account.
 
-## Current development status
+- Upload an existing MP4, MOV, or WebM video to private Neon Object Storage.
+- Transform the source video with Kling 4.0 Video-to-Video using Anime, 3D Animation, Cartoon, Cinematic, or Realistic instructions.
+- Choose 1080p or native 4K.
+- View a price estimate and explicitly approve paid processing before the generation request is submitted.
+- Transcribe the source audio with timestamped Whisper v3/Wizper segments.
+- Translate subtitles to a selected language with the configured Cloudflare Workers AI model.
+- Choose original, translated, bilingual, or no subtitles; hide/show captions and export a WebVTT sidecar.
 
-The first redesign milestone adds an interactive Arabic interface prototype at video-studio/index.html and a technical implementation plan at docs/video-to-video-redesign.md.
+## Current model constraints
 
-The current deployed cloud workflow is still the legacy text-to-video pipeline. It does not yet transform a user-uploaded source video. The new interface is intentionally not wired to a fake processing endpoint.
+The configured Kling 4.0 edit endpoint currently accepts 3–30 second clips, at least 700×700 pixels, aspect ratios from 0.4 to 2.5, and source files up to 300 MB. 1080p and native 4K are supported. Longer clips are rejected rather than silently truncated. The price estimate uses the published billable-second rates and assumes twice the source duration; final provider billing may vary with actual output duration.
 
-## Source preservation
+## Server configuration
 
-The untouched original project is preserved in branch backup/original-2026-12-24. New work is being developed in feature/video-to-video-studio until upload, video-to-video inference, speech transcription, translation, subtitle rendering, storage, and export are implemented and tested.
+Required for the integrated studio:
+- Existing Neon PostgreSQL and private Object Storage configuration.
+- `FAL_KEY` with access to `kling/v4/video-to-video/edit` and `fal-ai/wizper`.
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` with Workers AI access for translated subtitles.
+- Existing owner login secrets.
 
-## Required integrations
+Never expose provider keys in browser code or commit secrets. The UI and backend reject paid video generation until the required provider configuration is present. The original audio is retained when supported. Source and output files are stored privately in Neon Object Storage; fal request payload storage is disabled and CDN output retention is requested for one hour.
 
-A real video-to-video model and speech transcription/translation services must be configured with server-side secrets. Paid generation must show a live estimate and require explicit owner approval. Never commit API keys or user media.
+## Source preservation and rollout
 
-See docs/video-to-video-redesign.md for architecture and acceptance criteria.
+The untouched original project is preserved in branch `backup/original-2026-12-24`. New work is isolated in `feature/video-to-video-studio` and the open draft pull request until integration checks and deployment configuration are verified.
+
+See `docs/video-to-video-redesign.md` for the detailed implementation and limitations.
