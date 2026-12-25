@@ -24,7 +24,6 @@ jobs:
       - name: Validate package manifest
         run: node -e "JSON.parse(require('node:fs').readFileSync('TUBEMIND-AI-main/cloud/neon-function/package.json','utf8'))"
       - name: Build isolated free video studio function package
-        if: github.event_name == 'push'
         run: |
           mkdir -p /tmp/tubestudio-package
           cp TUBEMIND-AI-main/cloud/neon-function/free-video-studio.js /tmp/tubestudio-package/free-video-studio.js
@@ -40,7 +39,6 @@ jobs:
           zip -9 -X -q "$GITHUB_WORKSPACE/tubestudio-function.zip" index.mjs free-video-studio.js
           unzip -t "$GITHUB_WORKSPACE/tubestudio-function.zip"
       - name: Upload isolated deployment package
-        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: tubestudio-function-package
