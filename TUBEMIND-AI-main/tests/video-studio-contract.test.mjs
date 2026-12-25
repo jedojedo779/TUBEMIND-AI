@@ -69,15 +69,15 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
     "detectSpeechSegments",
     "timedSherpaChunks",
     "stopSherpaWorker",
-    "locateFile:(path)=>BASE+path",
+    "locateFile: (path) => BASE + path",
     "Whisper الاحتياطي",
     "loadSpeechModel()"
   ]) {
     assert.ok(freeModule.includes(token), "missing sherpa ASR integration: " + token);
   }
   assert.ok(freeModule.includes("export const sherpaWorkerScript = String.raw"));
-  assert.ok(freeModule.includes("provider:'cpu'"));
-  assert.ok(freeModule.includes("new Worker(workerUrl)"));
+  assert.ok(freeModule.includes('provider: "cpu"'));
+  assert.ok(freeModule.includes("new Worker(workerUrl,{name:"));
   assert.ok(freeModule.includes('new URL("sherpa-worker.js",location.href)'));
   assert.ok(freeModule.includes("Sherpa WASM API لم يحمّل OfflineRecognizer."));
 });
