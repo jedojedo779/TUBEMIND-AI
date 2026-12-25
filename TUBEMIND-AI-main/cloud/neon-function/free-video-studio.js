@@ -43,7 +43,7 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="fields"><div class="field"><label for="subtitleColor">لون الترجمة</label><select id="subtitleColor"><option value="#ffffff">أبيض</option><option value="#ffe66d">أصفر</option><option value="#8deaff">سماوي</option></select></div><div class="field"><label for="subtitleLang">لغة الملف المترجم</label><select id="subtitleLang"><option value="ar">العربية</option><option value="en">الإنجليزية</option><option value="fr">الفرنسية</option><option value="es">الإسبانية</option><option value="de">الألمانية</option><option value="tr">التركية</option><option value="ja">اليابانية</option><option value="other">لغة أخرى</option></select></div></div>
 <div class="subtools"><button class="secondary" id="toggleSubs">إخفاء / إظهار الترجمة</button><button class="secondary" id="clearSubs">مسح ملفات الترجمة</button></div>
 <div class="divider"></div><h3>الترجمة التلقائية بالذكاء الاصطناعي المحلي</h3>
-<div class="fields"><div class="field"><label for="speechLang">لغة الكلام في الفيديو</label><select id="speechLang"><option value="auto">اكتشاف تلقائي للصوت</option><option value="arb_Arab">العربية</option><option value="eng_Latn" selected>الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div><div class="field"><label for="autoTargetLang">ترجمة الكلام إلى</label><select id="autoTargetLang"><option value="arb_Arab">العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div></div>
+<div class="fields"><div class="field"><label for="speechLang">لغة الكلام في الفيديو</label><select id="speechLang"><option value="auto">اكتشاف تلقائي (الإنجليزية أولًا)</option><option value="arb_Arab">العربية</option><option value="eng_Latn" selected>الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div><div class="field"><label for="autoTargetLang">ترجمة الكلام إلى</label><select id="autoTargetLang"><option value="arb_Arab">العربية</option><option value="eng_Latn">الإنجليزية</option><option value="fra_Latn">الفرنسية</option><option value="spa_Latn">الإسبانية</option><option value="deu_Latn">الألمانية</option><option value="tur_Latn">التركية</option><option value="jpn_Jpan">اليابانية</option></select></div></div>
 <button class="primary" id="autoTranslateBtn" disabled>إنشاء الترجمة تلقائيًا</button>
 <div class="status" id="autoStatus" role="status" aria-live="polite">اختر فيديو، ثم اضغط على زر إنشاء الترجمة التلقائية. ستظهر خطوات التنفيذ هنا.</div>
 <div class="field"><label>النص الذي تم التعرف عليه من صوت الفيديو</label><textarea id="recognizedText" rows="3" readonly placeholder="سيظهر هنا الكلام الذي يسمعه النموذج من الفيديو."></textarea></div>
@@ -515,12 +515,15 @@ async function runAutomaticSubtitles(){
   const rms=Math.sqrt(sum/audio.length);
   previewStatus("تم استخراج "+audio.length.toLocaleString()+" عينة ("+seconds.toFixed(1)+" ثانية). فحص الصوت: RMS "+rms.toFixed(5)+"، قمة "+peak.toFixed(5)+".");await yieldToUI();
   if(!Number.isFinite(peak)||peak<0.00001||rms<0.000001)throw new Error("الصوت المستخرج شبه صامت. RMS="+rms.toFixed(7)+" / Peak="+peak.toFixed(7));
+  const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
   const sourceChoice=$("speechLang").value,targetCode=$("autoTargetLang").value;
   let tr=null,recognized="",chunks=[],sourceCode=sourceChoice;
   const useSherpa=sourceChoice==="auto"||sourceChoice==="eng_Latn";
   if(useSherpa){
    try{
-    const sherpa=await transcribeWithSherpa(audio,seconds);
+    const sherpa=await transcribeWithSherpa(asrInput,seconds);
+    const detected=detectSpeechLanguage(sherpa.recognized,"auto");
+    if(sourceChoice==="auto"&&detected!=="eng_Latn")throw new Error("الصوت لا يبدو إنجليزيًا؛ سيتم استخدام Whisper متعدد اللغات.");
     recognized=sherpa.recognized;chunks=sherpa.chunks;sourceCode="eng_Latn";
     previewStatus("نجح sherpa-onnx في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
    }catch(sherpaError){
@@ -537,7 +540,6 @@ async function runAutomaticSubtitles(){
    if(!tr)tr=await loadTransformersModule();
    const whisperLanguages={eng_Latn:"english",arb_Arab:"arabic",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
    const whisperLanguage=whisperLanguages[sourceChoice];
-   const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
    const asrOptions={chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"};
    if(whisperLanguage)asrOptions.language=whisperLanguage;
    const segmentSamples=20*16000,totalSegments=Math.ceil(asrInput.length/segmentSamples),allChunks=[],allTexts=[];
