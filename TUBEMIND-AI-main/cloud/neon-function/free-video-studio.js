@@ -286,7 +286,7 @@ async function transcribeWithFallback(tr,audio,options){
 async function loadTranslationModel(tr){
  if(translationPipeline)return;
  previewStatus("تم استخراج الكلام. الآن المرحلة الأخيرة: تحميل نموذج الترجمة لأول مرة؛ قد يستغرق ذلك بعض الوقت…");await yieldToUI();
- translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
+ translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{dtype:"q8",progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
  previewStatus("اكتمل تحميل نموذج الترجمة. جارٍ ترجمة المقاطع…");await yieldToUI();
 }
 async function extractMono16k(){
