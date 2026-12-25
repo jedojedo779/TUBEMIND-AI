@@ -222,12 +222,22 @@ async function loadSpeechModel(){
    const wasm=tr.env?.backends?.onnx?.wasm;
    if(!wasm)throw new Error("إصدار مكتبة Transformers لا يتيح إعداد محرك WASM المطلوب.");
    // Use the ONNX Runtime version bundled with Transformers.js v3.
-   // Do not override wasmPaths: the library selects the matching CDN assets itself.
+   // Keep the UI responsive by running ONNX work in its proxy Web Worker.
+   // Do not override wasmPaths: the library selects matching CDN assets itself.
    wasm.numThreads=1;
-   wasm.proxy=false;
-   previewStatus("تهيئة محرك WASM/CPU المحدث (خيط واحد، ملفات متوافقة تلقائيًا)…");await yieldToUI();
+   wasm.proxy=true;
+   if("initTimeout" in wasm)wasm.initTimeout=90000;
+   previewStatus("تهيئة محرك WASM/CPU داخل عامل منفصل لحماية الصفحة من التجمّد…");await yieldToUI();
    try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";}
-   catch(e){throw new Error("تعذر تهيئة Whisper على WASM/CPU: "+(e?.message||String(e))+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));}
+   catch(e){
+    const details=[
+     "proxyWorker="+String(wasm.proxy),
+     "threads="+String(wasm.numThreads),
+     "crossOriginIsolated="+String(window.crossOriginIsolated),
+     "hardwareConcurrency="+String(navigator.hardwareConcurrency||"unknown")
+    ].join(", ");
+    throw new Error("تعذر تهيئة Whisper على WASM/CPU: "+(e?.message||String(e))+" | تشخيص: "+details+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));
+   }
   }
  }
  previewStatus("تم تجهيز Whisper باستخدام "+asrBackend+". جارٍ بدء تحليل الصوت…");await yieldToUI();
