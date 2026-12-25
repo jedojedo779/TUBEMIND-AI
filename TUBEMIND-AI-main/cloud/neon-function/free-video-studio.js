@@ -10,6 +10,7 @@ var Module = {
 self.Module = Module;
 Module.onRuntimeInitialized = () => {
   try {
+    self.postMessage({ type: "progress", status: "تهيئة WASM (عزل المتصفح: " + String(self.crossOriginIsolated) + ")" });
     if (typeof OfflineRecognizer !== "function") {
       throw new Error("Sherpa WASM API لم يحمّل OfflineRecognizer.");
     }
@@ -464,7 +465,7 @@ function loadSherpaRecognizer(){
  sherpaReadyPromise=new Promise((resolve,reject)=>{
   // Serve the worker from the same origin. Blob workers are commonly blocked
   // by restrictive worker-src CSP policies on hosted serverless pages.
-  const workerUrl=new URL("sherpa-worker.js?build=36-transducer-config",location.href);
+  const workerUrl=new URL("sherpa-worker.js?build=38-coop-coep",location.href);
   try{sherpaWorker=new Worker(workerUrl,{name:"tubemind-sherpa-asr"});}
   catch(e){sherpaReadyPromise=null;reject(new Error("المتصفح منع تشغيل عامل sherpa-onnx من نفس الموقع: "+(e?.message||String(e))));return;}
   let settled=false;
