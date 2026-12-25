@@ -65,11 +65,11 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
     "sherpa-onnx/zipformer-small-librispeech-en-wasm",
     "OfflineRecognizer",
     "sherpa-onnx-wasm-main-asr-small.js",
-    "sherpa-onnx-wasm-main-asr-small.data",
     "transcribeWithSherpa",
     "detectSpeechSegments",
     "timedSherpaChunks",
     "stopSherpaWorker",
+    "locateFile:(path)=>BASE+path",
     "Whisper الاحتياطي",
     "loadSpeechModel()"
   ]) {
