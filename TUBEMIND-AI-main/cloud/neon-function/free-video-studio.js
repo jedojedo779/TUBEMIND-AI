@@ -464,7 +464,7 @@ function loadSherpaRecognizer(){
  sherpaReadyPromise=new Promise((resolve,reject)=>{
   // Serve the worker from the same origin. Blob workers are commonly blocked
   // by restrictive worker-src CSP policies on hosted serverless pages.
-  const workerUrl=new URL("sherpa-worker.js?build=34-local-proxy-2",location.href);
+  const workerUrl=new URL("sherpa-worker.js?build=36-transducer-config",location.href);
   try{sherpaWorker=new Worker(workerUrl,{name:"tubemind-sherpa-asr"});}
   catch(e){sherpaReadyPromise=null;reject(new Error("المتصفح منع تشغيل عامل sherpa-onnx من نفس الموقع: "+(e?.message||String(e))));return;}
   let settled=false;
