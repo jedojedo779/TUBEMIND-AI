@@ -1,3 +1,67 @@
+export const sherpaWorkerScript = String.raw`"use strict";
+const BASE = "https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/resolve/909bffc/";
+let recognizer = null;
+var Module = {
+  locateFile: (path) => BASE + path,
+  setStatus: (status) => self.postMessage({ type: "progress", status: String(status || "") }),
+  print: (message) => self.postMessage({ type: "log", message: String(message) }),
+  printErr: (message) => self.postMessage({ type: "log", message: String(message) })
+};
+self.Module = Module;
+Module.onRuntimeInitialized = () => {
+  try {
+    if (typeof OfflineRecognizer !== "function") {
+      throw new Error("Sherpa WASM API لم يحمّل OfflineRecognizer.");
+    }
+    recognizer = new OfflineRecognizer({
+      featConfig: { sampleRate: 16000, featureDim: 80 },
+      modelConfig: {
+        transducer: {
+          encoder: "encoder.onnx",
+          decoder: "decoder.onnx",
+          joiner: "joiner.onnx"
+        },
+        tokens: "tokens.txt",
+        numThreads: 1,
+        provider: "cpu",
+        debug: 0
+      },
+      decodingMethod: "greedy_search",
+      maxActivePaths: 4
+    }, Module);
+    self.postMessage({ type: "ready" });
+  } catch (error) {
+    self.postMessage({ type: "fatal", message: error && error.message || String(error) });
+  }
+};
+Module.onAbort = (error) => self.postMessage({ type: "fatal", message: "WASM abort: " + String(error) });
+try {
+  importScripts(BASE + "sherpa-onnx-asr.js", BASE + "sherpa-onnx-wasm-main-asr-small.js");
+} catch (error) {
+  self.postMessage({ type: "fatal", message: "تعذر تحميل ملفات sherpa-onnx: " + (error && error.message || String(error)) });
+}
+self.onmessage = (event) => {
+  const message = event.data || {};
+  if (message.type !== "transcribe") return;
+  let stream = null;
+  try {
+    if (!recognizer) throw new Error("محرك sherpa-onnx لم يكتمل تجهيزه.");
+    const samples = new Float32Array(message.audio);
+    if (!samples.length) throw new Error("مقطع الصوت فارغ.");
+    stream = recognizer.createStream();
+    stream.acceptWaveform(16000, samples);
+    recognizer.decode(stream);
+    const result = recognizer.getResult(stream) || {};
+    const text = String(result.text || "").trim();
+    self.postMessage({ type: "result", id: message.id, text, tokens: result.tokens || [], timestamps: result.timestamps || [] });
+  } catch (error) {
+    self.postMessage({ type: "result", id: message.id, error: error && error.message || String(error) });
+  } finally {
+    if (stream) try { stream.free(); } catch (_) {}
+  }
+};
+`;
+
 export const videoStudioPage = String.raw`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -398,34 +462,37 @@ function stopSherpaWorker(reason){
 function loadSherpaRecognizer(){
  if(sherpaReadyPromise)return sherpaReadyPromise;
  sherpaReadyPromise=new Promise((resolve,reject)=>{
-  const workerLines=[
-   "const BASE="+JSON.stringify(SHERPA_ASSETS_BASE)+";",
-   "let recognizer=null;",
-   "var Module={locateFile:(path)=>BASE+path,setStatus:(status)=>self.postMessage({type:'progress',status:String(status||'') }),print:(x)=>self.postMessage({type:'log',message:String(x)}),printErr:(x)=>self.postMessage({type:'log',message:String(x)})};",
-   "self.Module=Module;",
-   "Module.onRuntimeInitialized=()=>{try{recognizer=new OfflineRecognizer({featConfig:{sampleRate:16000,featureDim:80},modelConfig:{transducer:{encoder:'./encoder.onnx',decoder:'./decoder.onnx',joiner:'./joiner.onnx'},tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0},decodingMethod:'greedy_search',maxActivePaths:4},Module);self.postMessage({type:'ready'});}catch(e){self.postMessage({type:'fatal',message:e&&e.message||String(e)});}};",
-   "Module.onAbort=(e)=>self.postMessage({type:'fatal',message:'WASM abort: '+String(e)});",
-   "try{importScripts(BASE+'sherpa-onnx-asr.js',BASE+'sherpa-onnx-wasm-main-asr-small.js');}catch(e){self.postMessage({type:'fatal',message:'تعذر تحميل ملفات sherpa-onnx: '+(e&&e.message||String(e))});}",
-   "self.onmessage=(event)=>{const m=event.data||{};if(m.type!=='transcribe')return;let stream=null;try{if(!recognizer)throw new Error('المحرك لم يكتمل تجهيزه.');const samples=new Float32Array(m.audio);if(!samples.length)throw new Error('مقطع الصوت فارغ.');stream=recognizer.createStream();stream.acceptWaveform(16000,samples);recognizer.decode(stream);const result=recognizer.getResult(stream)||{};const text=String(result.text||'').trim();self.postMessage({type:'result',id:m.id,text:text});}catch(e){self.postMessage({type:'result',id:m.id,error:e&&e.message||String(e)});}finally{if(stream)try{stream.free();}catch(e){}}};"
-  ];
-  const blobUrl=URL.createObjectURL(new Blob([workerLines.join("\n")],{type:"text/javascript"}));
-  try{sherpaWorker=new Worker(blobUrl);}catch(e){URL.revokeObjectURL(blobUrl);sherpaReadyPromise=null;reject(e);return;}
-  URL.revokeObjectURL(blobUrl);
+  // Serve the worker from the same origin. Blob workers are commonly blocked
+  // by restrictive worker-src CSP policies on hosted serverless pages.
+  const workerUrl=new URL("sherpa-worker.js",location.href);
+  try{sherpaWorker=new Worker(workerUrl,{name:"tubemind-sherpa-asr"});}
+  catch(e){sherpaReadyPromise=null;reject(new Error("المتصفح منع تشغيل عامل sherpa-onnx من نفس الموقع: "+(e?.message||String(e))));return;}
   let settled=false;
-  const timer=setTimeout(()=>{if(!settled){settled=true;stopSherpaWorker("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية.");reject(new Error("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية."));}},180000);
+  const timer=setTimeout(()=>{
+   if(!settled){settled=true;stopSherpaWorker("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية.");reject(new Error("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية. تحقق من اتصال ملفات WASM والنموذج."));}
+  },180000);
   sherpaWorker.onmessage=e=>{
    const m=e.data||{};
    if(m.type==="progress"){previewStatus("sherpa-onnx: "+m.status);return;}
    if(m.type==="log"){console.debug("sherpa-onnx",m.message);return;}
-   if(m.type==="fatal"){if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(m.message);reject(new Error(m.message));}return;}
-   if(m.type==="ready"){if(!settled){settled=true;clearTimeout(timer);resolve(sherpaWorker);}return;}
+   if(m.type==="fatal"){
+    if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(m.message);reject(new Error(m.message));}
+    return;
+   }
+   if(m.type==="ready"){
+    if(!settled){settled=true;clearTimeout(timer);resolve(sherpaWorker);}
+    return;
+   }
    if(m.type==="result"){
     const p=sherpaPending.get(m.id);if(!p)return;
     clearTimeout(p.timer);sherpaPending.delete(m.id);
     if(m.error)p.reject(new Error(m.error));else p.resolve(String(m.text||""));
    }
   };
-  sherpaWorker.onerror=e=>{if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(e.message||"فشل Worker الخاص بـ sherpa-onnx.");reject(new Error(e.message||"فشل Worker الخاص بـ sherpa-onnx."));}};
+  sherpaWorker.onerror=e=>{
+   const reason=e.message||"فشل تحميل ملف sherpa-worker.js أو ملفات WASM التابعة له.";
+   if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(reason);reject(new Error(reason));}
+  };
  });
  return sherpaReadyPromise;
 }
