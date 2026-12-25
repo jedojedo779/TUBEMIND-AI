@@ -450,7 +450,6 @@ function detectSpeechLanguage(text,choice){
  if(/[àâçéèêëîïôûùüÿœ]/i.test(t)||/\b(le|la|les|des|une|est|avec|bonjour|merci|vous|nous)\b/.test(t))return "fra_Latn";
  return "eng_Latn";
 }
-const SHERPA_ASSETS_BASE="https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/resolve/909bffc/";
 let sherpaWorker=null,sherpaReadyPromise=null,sherpaRequestId=0;
 const sherpaPending=new Map();
 function stopSherpaWorker(reason){
