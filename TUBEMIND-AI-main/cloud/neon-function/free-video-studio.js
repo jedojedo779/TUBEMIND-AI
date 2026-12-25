@@ -594,10 +594,12 @@ async function runAutomaticSubtitles(){
     recognized=sherpa.recognized;chunks=sherpa.chunks;sourceCode="eng_Latn";
     previewStatus("نجح sherpa-onnx في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
    }catch(sherpaError){
-    console.warn("sherpa-onnx failed; falling back to Whisper",sherpaError);
-    previewStatus("تعذر sherpa-onnx: "+(sherpaError?.message||String(sherpaError))+". جارٍ تشغيل Whisper كخطة احتياطية…");await yieldToUI();
-    stopSherpaWorker("الانتقال إلى Whisper الاحتياطي.");
-    tr=await loadSpeechModel();
+    // Do not silently fall back to Whisper for English: that previously hid
+    // the actual Sherpa failure behind the same WASM/CPU loading screen.
+    // Keep the failure visible so the user gets a real, actionable error.
+    console.error("sherpa-onnx primary ASR failed",sherpaError);
+    stopSherpaWorker("فشل محرك sherpa-onnx.");
+    throw new Error("تعذر تشغيل محرك التعرف على الكلام sherpa-onnx: "+(sherpaError?.message||String(sherpaError)));
    }
   }else{
    previewStatus("اللغة المختارة ليست الإنجليزية؛ جارٍ استخدام Whisper الاحتياطي متعدد اللغات…");await yieldToUI();
