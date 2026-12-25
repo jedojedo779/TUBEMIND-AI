@@ -62,7 +62,7 @@ test("embedded browser JavaScript parses successfully", () => {
 
 test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallback", () => {
   for (const token of [
-    "sherpa-onnx/zipformer-small-librispeech-en-wasm",
+    "wundr-ai/zipformer-small-librispeech-en-wasm",
     "OfflineRecognizer",
     "sherpa-onnx-wasm-main-asr-small.js",
     "transcribeWithSherpa",
