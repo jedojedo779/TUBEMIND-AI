@@ -70,6 +70,7 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
     "timedSherpaChunks",
     "stopSherpaWorker",
     "locateFile: (path) => BASE + path",
+    'new URL("sherpa-assets/", self.location.href)',
     "Whisper الاحتياطي",
     "loadSpeechModel()"
   ]) {
