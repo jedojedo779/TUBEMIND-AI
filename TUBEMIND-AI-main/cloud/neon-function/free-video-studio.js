@@ -21,6 +21,7 @@ Module.onRuntimeInitialized = () => {
           decoder: "decoder.onnx",
           joiner: "joiner.onnx"
         },
+        modelType: "transducer",
         tokens: "tokens.txt",
         numThreads: 1,
         provider: "cpu",
