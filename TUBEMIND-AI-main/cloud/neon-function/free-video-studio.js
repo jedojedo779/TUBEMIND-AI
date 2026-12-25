@@ -48,7 +48,7 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="status" id="autoStatus" role="status" aria-live="polite">اختر فيديو، ثم اضغط على زر إنشاء الترجمة التلقائية. ستظهر خطوات التنفيذ هنا.</div>
 <div class="field"><label>النص الذي تم التعرف عليه من صوت الفيديو</label><textarea id="recognizedText" rows="3" readonly placeholder="سيظهر هنا الكلام الذي يسمعه النموذج من الفيديو."></textarea></div>
 <div class="field"><label>الترجمة الناتجة</label><textarea id="generatedText" rows="3" readonly placeholder="ستظهر هنا الترجمة قبل عرضها على الفيديو."></textarea></div>
-<div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. نموذج التعرف على الكلام ونموذج الترجمة كبيران وقد يحتاجان ذاكرة ووقتًا؛ اختر لغة الكلام بدقة. لا يتم رفع ملف الفيديو إلى خادم.</div>
+<div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. يستخدم sherpa-onnx نموذجًا إنجليزيًا خفيفًا للتعرف على الكلام، مع الرجوع إلى Whisper عند الحاجة أو عند اختيار لغة أخرى. لا يتم رفع ملف الفيديو إلى خادم.</div>
 <div class="divider"></div><h3>٤. تصدير الفيديو</h3>
 <div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
 <button class="primary" id="exportBtn" disabled>تصدير الفيديو على جهازي</button><div class="status" id="status">اختر فيديو للبدء. لا تحتاج إلى حساب أو مفاتيح API أو بطاقة بنكية.</div>
