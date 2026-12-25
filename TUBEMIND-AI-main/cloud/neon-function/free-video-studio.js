@@ -401,7 +401,7 @@ function loadSherpaRecognizer(){
   const workerLines=[
    "const BASE="+JSON.stringify(SHERPA_ASSETS_BASE)+";",
    "let recognizer=null;",
-   "const Module={locateFile:(path)=>BASE+path,setStatus:(status)=>self.postMessage({type:'progress',status:String(status||'') }),print:(x)=>self.postMessage({type:'log',message:String(x)}),printErr:(x)=>self.postMessage({type:'log',message:String(x)})};",
+   "var Module={locateFile:(path)=>BASE+path,setStatus:(status)=>self.postMessage({type:'progress',status:String(status||'') }),print:(x)=>self.postMessage({type:'log',message:String(x)}),printErr:(x)=>self.postMessage({type:'log',message:String(x)})};",
    "self.Module=Module;",
    "Module.onRuntimeInitialized=()=>{try{recognizer=new OfflineRecognizer({featConfig:{sampleRate:16000,featureDim:80},modelConfig:{transducer:{encoder:'./encoder.onnx',decoder:'./decoder.onnx',joiner:'./joiner.onnx'},tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0},decodingMethod:'greedy_search',maxActivePaths:4},Module);self.postMessage({type:'ready'});}catch(e){self.postMessage({type:'fatal',message:e&&e.message||String(e)});}};",
    "Module.onAbort=(e)=>self.postMessage({type:'fatal',message:'WASM abort: '+String(e)});",
