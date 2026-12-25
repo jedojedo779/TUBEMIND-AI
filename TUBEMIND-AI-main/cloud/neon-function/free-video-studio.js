@@ -9,11 +9,13 @@ var Module = {
 };
 self.Module = Module;
 Module.onRuntimeInitialized = () => {
+  let stage = "فحص واجهة Sherpa";
   try {
     self.postMessage({ type: "progress", status: "تهيئة WASM (عزل المتصفح: " + String(self.crossOriginIsolated) + ")" });
     if (typeof OfflineRecognizer !== "function") {
       throw new Error("Sherpa WASM API لم يحمّل OfflineRecognizer.");
     }
+    stage = "إنشاء نموذج التعرف";
     recognizer = new OfflineRecognizer({
       featConfig: { sampleRate: 16000, featureDim: 80 },
       modelConfig: {
@@ -31,9 +33,10 @@ Module.onRuntimeInitialized = () => {
       decodingMethod: "greedy_search",
       maxActivePaths: 4
     }, Module);
+    self.postMessage({ type: "progress", status: "اكتمل إنشاء نموذج التعرف" });
     self.postMessage({ type: "ready" });
   } catch (error) {
-    self.postMessage({ type: "fatal", message: error && error.message || String(error) });
+    self.postMessage({ type: "fatal", message: "فشل عند مرحلة: " + stage + " — " + (error && error.message || String(error)) + (error && error.stack ? "\\n" + error.stack : "") });
   }
 };
 Module.onAbort = (error) => self.postMessage({ type: "fatal", message: "WASM abort: " + String(error) });
@@ -46,18 +49,27 @@ self.onmessage = (event) => {
   const message = event.data || {};
   if (message.type !== "transcribe") return;
   let stream = null;
+  let stage = "التحقق من جاهزية النموذج";
   try {
     if (!recognizer) throw new Error("محرك sherpa-onnx لم يكتمل تجهيزه.");
     const samples = new Float32Array(message.audio);
     if (!samples.length) throw new Error("مقطع الصوت فارغ.");
+    stage = "إنشاء مسار الصوت";
     stream = recognizer.createStream();
+    stage = "تمرير عينات الصوت";
     stream.acceptWaveform(16000, samples);
+    if (typeof stream.inputFinished === "function") {
+      stage = "إنهاء إدخال الصوت";
+      stream.inputFinished();
+    }
+    stage = "فك الكلام باستخدام النموذج";
     recognizer.decode(stream);
+    stage = "استخراج النص";
     const result = recognizer.getResult(stream) || {};
     const text = String(result.text || "").trim();
     self.postMessage({ type: "result", id: message.id, text, tokens: result.tokens || [], timestamps: result.timestamps || [] });
   } catch (error) {
-    self.postMessage({ type: "result", id: message.id, error: error && error.message || String(error) });
+    self.postMessage({ type: "result", id: message.id, error: "فشل عند مرحلة: " + stage + " — " + (error && error.message || String(error)) + (error && error.stack ? "\\n" + error.stack : "") });
   } finally {
     if (stream) try { stream.free(); } catch (_) {}
   }
