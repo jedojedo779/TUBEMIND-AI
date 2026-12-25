@@ -27,23 +27,7 @@ jobs:
         run: |
           mkdir -p /tmp/tubestudio-package
           cp TUBEMIND-AI-main/cloud/neon-function/free-video-studio.js /tmp/tubestudio-package/free-video-studio.js
-          cat > /tmp/tubestudio-package/index.mjs <<'EOF'
-          import { videoStudioPage, sherpaWorkerScript } from "./free-video-studio.js";
-          export default async function handler(req) {
-            const url = new URL(req.url);
-            if (url.pathname.endsWith("/sherpa-worker.js")) {
-              return new Response(sherpaWorkerScript, {
-                headers: {
-                  "content-type": "text/javascript; charset=utf-8",
-                  "cache-control": "public, max-age=3600"
-                }
-              });
-            }
-            return new Response(videoStudioPage, {
-              headers: { "content-type": "text/html; charset=utf-8" }
-            });
-          }
-          EOF
+          cp TUBEMIND-AI-main/cloud/neon-function/free-video-studio-entry.mjs /tmp/tubestudio-package/index.mjs
           cd /tmp/tubestudio-package
           zip -9 -X -q "$GITHUB_WORKSPACE/tubestudio-function.zip" index.mjs free-video-studio.js
           unzip -t "$GITHUB_WORKSPACE/tubestudio-function.zip"
