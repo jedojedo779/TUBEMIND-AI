@@ -198,6 +198,9 @@ async function makeAsrPipeline(tr,device){
  previewStatus("تحميل Whisper على "+engine+"…");await yieldToUI();
  const createPipeline=tr.pipeline("automatic-speech-recognition","Xenova/whisper-tiny",{
   device,
+  // Quantized weights reduce browser memory use and speed up WASM initialization.
+  // WebGPU uses fp16; the CPU/WASM path uses q8.
+  dtype:device==="webgpu"?"fp16":"q8",
   progress_callback:p=>{
    if(p.status&&p.status!=="done")previewStatus("تحميل Whisper ("+device+"): "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));
    if(p.status==="done")previewStatus("اكتمل تنزيل ملفات Whisper. جارٍ تهيئة محرك "+engine+"…");
@@ -264,7 +267,8 @@ async function loadSpeechModel(){
    }
   }
  }
- previewStatus("تم تجهيز Whisper باستخدام "+asrBackend+". جارٍ بدء تحليل الصوت…");await yieldToUI();
+ if(typeof asrPipeline!=="function")throw new Error("اكتملت محاولة تحميل الملفات لكن Transformers.js لم يُرجع محرك Whisper صالحًا.");
+ previewStatus("تم تجهيز Whisper باستخدام "+asrBackend+" (أوزان "+(asrBackend==="webgpu"?"FP16":"INT8/Q8")+"). جارٍ بدء تحليل الصوت…");await yieldToUI();
  return tr;
 }
 async function transcribeWithFallback(tr,audio,options){
