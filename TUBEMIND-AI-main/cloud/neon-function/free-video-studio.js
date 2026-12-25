@@ -228,8 +228,32 @@ async function loadSpeechModel(){
    wasm.proxy=true;
    if("initTimeout" in wasm)wasm.initTimeout=90000;
    previewStatus("تهيئة محرك WASM/CPU داخل عامل منفصل لحماية الصفحة من التجمّد…");await yieldToUI();
-   try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm";}
-   catch(e){
+   try{
+    // First attempt: isolate ONNX in a Worker so model setup does not freeze the page.
+    try{
+     previewStatus("محاولة تشغيل Whisper داخل Worker…");await yieldToUI();
+     asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm-worker";
+    }catch(workerError){
+     console.warn("WASM proxy Worker failed; retrying without proxy",workerError);
+     asrPipeline=null;
+     // Some hosts block Blob-backed Workers through Content Security Policy.
+     // Fall back to the regular WASM backend and expose the actual failure if it also fails.
+     wasm.proxy=false;
+     previewStatus("تعذر تشغيل Worker؛ تجربة WASM/CPU المباشر كحل احتياطي…");await yieldToUI();
+     try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm-direct";}
+     catch(directError){
+      const details=[
+       "proxyWorker=false (fallback)",
+       "threads="+String(wasm.numThreads),
+       "crossOriginIsolated="+String(window.crossOriginIsolated),
+       "hardwareConcurrency="+String(navigator.hardwareConcurrency||"unknown"),
+       "workerError="+(workerError?.message||String(workerError))
+      ].join(", ");
+      throw new Error("فشل تشغيل Whisper في المسارين. خطأ WASM المباشر: "+(directError?.message||String(directError))+" | تشخيص: "+details+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));
+     }
+    }
+   }catch(e){
+    if(e?.message?.includes("فشل تشغيل Whisper في المسارين"))throw e;
     const details=[
      "proxyWorker="+String(wasm.proxy),
      "threads="+String(wasm.numThreads),
