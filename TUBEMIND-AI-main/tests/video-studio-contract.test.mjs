@@ -6,6 +6,7 @@ import { Script } from "node:vm";
 const root = new URL("../", import.meta.url);
 const index = await readFile(new URL("cloud/neon-function/index.mjs", root), "utf8");
 const freeModule = await readFile(new URL("cloud/neon-function/free-video-studio.js", root), "utf8");
+const freeEntry = await readFile(new URL("cloud/neon-function/free-video-studio-entry.mjs", root), "utf8");
 const standalone = await readFile(new URL("../../video-studio/index.html", import.meta.url), "utf8");
 
 test("primary routes serve the local free studio", () => {
@@ -62,7 +63,8 @@ test("embedded browser JavaScript parses successfully", () => {
 
 test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallback", () => {
   for (const token of [
-    "wundr-ai/zipformer-small-librispeech-en-wasm",
+    "sherpa-assets/",
+    "modelType: \"transducer\"",
     "OfflineRecognizer",
     "sherpa-onnx-wasm-main-asr-small.js",
     "transcribeWithSherpa",
@@ -77,6 +79,8 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
     assert.ok(freeModule.includes(token), "missing sherpa ASR integration: " + token);
   }
   assert.ok(freeModule.includes("export const sherpaWorkerScript = String.raw"));
+  assert.ok(freeEntry.includes("wundr-ai/zipformer-small-librispeech-en-wasm"));
+  assert.ok(freeEntry.includes("/sherpa-assets/"));
   assert.ok(freeModule.includes('provider: "cpu"'));
   assert.ok(freeModule.includes("new Worker(workerUrl,{name:"));
   assert.ok(freeModule.includes('new URL("sherpa-worker.js",location.href)'));
