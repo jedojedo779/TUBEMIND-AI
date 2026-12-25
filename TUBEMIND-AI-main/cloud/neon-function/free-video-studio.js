@@ -1,5 +1,5 @@
 export const sherpaWorkerScript = String.raw`"use strict";
-const BASE = "https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/resolve/909bffc/";
+const BASE = new URL("sherpa-assets/", self.location.href).href;
 let recognizer = null;
 var Module = {
   locateFile: (path) => BASE + path,
