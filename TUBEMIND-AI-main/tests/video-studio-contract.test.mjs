@@ -59,3 +59,23 @@ test("embedded browser JavaScript parses successfully", () => {
   assert.ok(start >= "<script>".length && end > start, "browser script block exists");
   assert.doesNotThrow(() => new Script(freeModule.slice(start, end)));
 });
+
+test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallback", () => {
+  for (const token of [
+    "sherpa-onnx/zipformer-small-librispeech-en-wasm",
+    "OfflineRecognizer",
+    "sherpa-onnx-wasm-main-asr-small.js",
+    "sherpa-onnx-wasm-main-asr-small.data",
+    "transcribeWithSherpa",
+    "detectSpeechSegments",
+    "timedSherpaChunks",
+    "stopSherpaWorker",
+    "Whisper الاحتياطي",
+    "loadSpeechModel()"
+  ]) {
+    assert.ok(freeModule.includes(token), "missing sherpa ASR integration: " + token);
+  }
+  assert.ok(freeModule.includes("var Module={locateFile:"));
+  assert.ok(freeModule.includes("provider:'cpu'"));
+  assert.ok(freeModule.includes("new Worker(blobUrl)"));
+});
