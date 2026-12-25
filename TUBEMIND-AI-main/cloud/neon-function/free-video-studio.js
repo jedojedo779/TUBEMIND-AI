@@ -211,10 +211,13 @@ async function makeAsrPipeline(tr,device){
   return await Promise.race([createPipeline,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(new Error("انتهت مهلة تهيئة "+engine+" بعد 120 ثانية. لم يبدأ Whisper. تحقق من تحميل ملفات ONNX/WASM أو جرّب متصفح Chrome/Edge محدثًا.")),120000);})]);
  }finally{clearTimeout(watchdog);}
 }
+async function loadTransformersModule(){
+ if(!window.__tubemindTransformers)window.__tubemindTransformers=import(MODEL_MODULE);
+ return await window.__tubemindTransformers;
+}
 async function loadSpeechModel(){
  previewStatus("المرحلة 1/5: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
- if(!window.__tubemindTransformers)window.__tubemindTransformers=import(MODEL_MODULE);
- const tr=await window.__tubemindTransformers;
+ const tr=await loadTransformersModule();
  if(!asrPipeline){
   let webgpuError=null;
   if(navigator.gpu){
@@ -383,6 +386,121 @@ function detectSpeechLanguage(text,choice){
  if(/[àâçéèêëîïôûùüÿœ]/i.test(t)||/\b(le|la|les|des|une|est|avec|bonjour|merci|vous|nous)\b/.test(t))return "fra_Latn";
  return "eng_Latn";
 }
+const SHERPA_ASSETS_BASE="https://huggingface.co/wundr-ai/zipformer-small-librispeech-en-wasm/resolve/909bffc/";
+let sherpaWorker=null,sherpaReadyPromise=null,sherpaRequestId=0;
+const sherpaPending=new Map();
+function stopSherpaWorker(reason){
+ if(sherpaWorker){try{sherpaWorker.terminate();}catch(e){}sherpaWorker=null;}
+ sherpaReadyPromise=null;
+ for(const [id,p] of sherpaPending){clearTimeout(p.timer);p.reject(new Error(reason||"تم إيقاف محرك sherpa-onnx."));}
+ sherpaPending.clear();
+}
+function loadSherpaRecognizer(){
+ if(sherpaReadyPromise)return sherpaReadyPromise;
+ sherpaReadyPromise=new Promise((resolve,reject)=>{
+  const workerLines=[
+   "const BASE="+JSON.stringify(SHERPA_ASSETS_BASE)+";",
+   "let recognizer=null;",
+   "const Module={locateFile:(path)=>BASE+path,setStatus:(status)=>self.postMessage({type:'progress',status:String(status||'') }),print:(x)=>self.postMessage({type:'log',message:String(x)}),printErr:(x)=>self.postMessage({type:'log',message:String(x)})};",
+   "self.Module=Module;",
+   "Module.onRuntimeInitialized=()=>{try{recognizer=new OfflineRecognizer({featConfig:{sampleRate:16000,featureDim:80},modelConfig:{transducer:{encoder:'./encoder.onnx',decoder:'./decoder.onnx',joiner:'./joiner.onnx'},tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0},decodingMethod:'greedy_search',maxActivePaths:4},Module);self.postMessage({type:'ready'});}catch(e){self.postMessage({type:'fatal',message:e&&e.message||String(e)});}};",
+   "Module.onAbort=(e)=>self.postMessage({type:'fatal',message:'WASM abort: '+String(e)});",
+   "try{importScripts(BASE+'sherpa-onnx-asr.js',BASE+'sherpa-onnx-wasm-main-asr-small.js');}catch(e){self.postMessage({type:'fatal',message:'تعذر تحميل ملفات sherpa-onnx: '+(e&&e.message||String(e))});}",
+   "self.onmessage=(event)=>{const m=event.data||{};if(m.type!=='transcribe')return;let stream=null;try{if(!recognizer)throw new Error('المحرك لم يكتمل تجهيزه.');const samples=new Float32Array(m.audio);if(!samples.length)throw new Error('مقطع الصوت فارغ.');stream=recognizer.createStream();stream.acceptWaveform(16000,samples);recognizer.decode(stream);const result=recognizer.getResult(stream)||{};const text=String(result.text||'').trim();self.postMessage({type:'result',id:m.id,text:text});}catch(e){self.postMessage({type:'result',id:m.id,error:e&&e.message||String(e)});}finally{if(stream)try{stream.free();}catch(e){}}};"
+  ];
+  const blobUrl=URL.createObjectURL(new Blob([workerLines.join("\n")],{type:"text/javascript"}));
+  try{sherpaWorker=new Worker(blobUrl);}catch(e){URL.revokeObjectURL(blobUrl);sherpaReadyPromise=null;reject(e);return;}
+  URL.revokeObjectURL(blobUrl);
+  let settled=false;
+  const timer=setTimeout(()=>{if(!settled){settled=true;stopSherpaWorker("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية.");reject(new Error("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية."));}},180000);
+  sherpaWorker.onmessage=e=>{
+   const m=e.data||{};
+   if(m.type==="progress"){previewStatus("sherpa-onnx: "+m.status);return;}
+   if(m.type==="log"){console.debug("sherpa-onnx",m.message);return;}
+   if(m.type==="fatal"){if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(m.message);reject(new Error(m.message));}return;}
+   if(m.type==="ready"){if(!settled){settled=true;clearTimeout(timer);resolve(sherpaWorker);}return;}
+   if(m.type==="result"){
+    const p=sherpaPending.get(m.id);if(!p)return;
+    clearTimeout(p.timer);sherpaPending.delete(m.id);
+    if(m.error)p.reject(new Error(m.error));else p.resolve(String(m.text||""));
+   }
+  };
+  sherpaWorker.onerror=e=>{if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(e.message||"فشل Worker الخاص بـ sherpa-onnx.");reject(new Error(e.message||"فشل Worker الخاص بـ sherpa-onnx."));}};
+ });
+ return sherpaReadyPromise;
+}
+async function transcribeSherpaSegment(samples){
+ await loadSherpaRecognizer();
+ const id=++sherpaRequestId;
+ const audio=samples instanceof Float32Array?samples:Float32Array.from(samples);
+ return await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{sherpaPending.delete(id);reject(new Error("انتهت مهلة تحليل مقطع الصوت بواسطة sherpa-onnx."));},90000);
+  sherpaPending.set(id,{resolve,reject,timer});
+  sherpaWorker.postMessage({type:"transcribe",id,audio:audio.buffer},[audio.buffer]);
+ });
+}
+function detectSpeechSegments(samples,sampleRate=16000){
+ const frame=320,frameSeconds=frame/sampleRate,frames=Math.ceil(samples.length/frame);
+ let peak=0;for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));
+ const threshold=Math.max(0.006,peak*0.035),active=[];
+ for(let f=0;f<frames;f++){
+  const a=f*frame,b=Math.min(samples.length,a+frame);let sum=0;
+  for(let i=a;i<b;i++)sum+=samples[i]*samples[i];
+  active.push(Math.sqrt(sum/Math.max(1,b-a))>threshold);
+ }
+ const raw=[];let start=-1,lastActive=-1;
+ for(let i=0;i<active.length;i++){
+  if(active[i]){if(start<0)start=Math.max(0,i-Math.round(.18/frameSeconds));lastActive=i;}
+  else if(start>=0&&i-lastActive>=Math.round(.38/frameSeconds)){
+   const end=Math.min(frames,lastActive+Math.round(.2/frameSeconds)+1);
+   raw.push({start:Math.floor(start*frame/sampleRate*sampleRate),end:Math.min(samples.length,end*frame)});
+   start=-1;lastActive=-1;
+  }
+ }
+ if(start>=0)raw.push({start:Math.floor(start*frame),end:samples.length});
+ const merged=[];
+ for(const seg of raw){
+  const prev=merged[merged.length-1];
+  if(prev&&seg.start-prev.end<Math.round(.28*sampleRate))prev.end=seg.end;
+  else merged.push({...seg});
+ }
+ const bounded=[];
+ for(const seg of merged){
+  let a=seg.start,b=seg.end;
+  while(b-a>sampleRate*9){bounded.push({start:a,end:a+sampleRate*9});a+=sampleRate*9;}
+  if(b-a>sampleRate*.45)bounded.push({start:a,end:b});
+ }
+ if(!bounded.length){
+  for(let a=0;a<samples.length;a+=sampleRate*8)bounded.push({start:a,end:Math.min(samples.length,a+sampleRate*8)});
+ }
+ return bounded;
+}
+function timedSherpaChunks(text,start,end){
+ const clean=String(text||"").replace(/\s+/g," ").trim();if(!clean)return[];
+ const words=clean.split(" ");const groups=[];
+ let current=[];
+ for(const word of words){current.push(word);if(current.length>=8||/[.!?]$/.test(word)){groups.push(current.join(" "));current=[];}}
+ if(current.length)groups.push(current.join(" "));
+ const weights=groups.map(x=>Math.max(1,x.split(/\s+/).length)),total=weights.reduce((a,b)=>a+b,0);
+ let cursor=start;
+ return groups.map((value,i)=>{const a=cursor,b=i===groups.length-1?end:cursor+(end-start)*weights[i]/total;cursor=b;return{text:value,start:a,end:Math.max(a+.25,b)};});
+}
+async function transcribeWithSherpa(audio,seconds){
+ const segments=detectSpeechSegments(audio),chunks=[],texts=[];
+ previewStatus("sherpa-onnx: تحميل محرك التعرف الإنجليزي وملفاته لأول مرة…");await yieldToUI();
+ await loadSherpaRecognizer();
+ for(let i=0;i<segments.length;i++){
+  const seg=segments[i],a=seg.start/16000,b=seg.end/16000;
+  previewStatus("sherpa-onnx: تحليل الجزء "+(i+1)+" من "+segments.length+" ("+a.toFixed(1)+"–"+b.toFixed(1)+" ثانية)…");await yieldToUI();
+  const text=await transcribeSherpaSegment(audio.slice(seg.start,seg.end));
+  if(text){texts.push(text);chunks.push(...timedSherpaChunks(text,a,Math.min(seconds,b)));}
+  $("recognizedText").value=texts.join(" ");
+  await yieldToUI();
+ }
+ const recognized=texts.join(" ").trim();
+ if(!recognized||!chunks.length)throw new Error("محرك sherpa-onnx لم يتعرف على كلام واضح من الصوت.");
+ return{recognized,chunks};
+}
 async function runAutomaticSubtitles(){
  if(!file||autoBusy)return;
  autoBusy=true;const btn=$("autoTranslateBtn");btn.disabled=true;
@@ -392,64 +510,67 @@ async function runAutomaticSubtitles(){
   const audio=await extractMono16k(),seconds=audio.length/16000;
   if(!(audio instanceof Float32Array)||audio.length<16000)throw new Error("استخراج الصوت أعاد بيانات غير صالحة أو أقل من ثانية.");
   let peak=0,sum=0,mean=0;
-  for(let i=0;i<audio.length;i++)mean+=audio[i];
-  mean/=audio.length;
+  for(let i=0;i<audio.length;i++)mean+=audio[i];mean/=audio.length;
   for(let i=0;i<audio.length;i++){const v=audio[i]-mean;peak=Math.max(peak,Math.abs(v));sum+=v*v;}
   const rms=Math.sqrt(sum/audio.length);
   previewStatus("تم استخراج "+audio.length.toLocaleString()+" عينة ("+seconds.toFixed(1)+" ثانية). فحص الصوت: RMS "+rms.toFixed(5)+"، قمة "+peak.toFixed(5)+".");await yieldToUI();
   if(!Number.isFinite(peak)||peak<0.00001||rms<0.000001)throw new Error("الصوت المستخرج شبه صامت. RMS="+rms.toFixed(7)+" / Peak="+peak.toFixed(7));
-  const tr=await loadSpeechModel();
   const sourceChoice=$("speechLang").value,targetCode=$("autoTargetLang").value;
-  const whisperLanguages={eng_Latn:"english",arb_Arab:"arabic",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
-  const whisperLanguage=whisperLanguages[sourceChoice];
-  const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
-  const asrOptions={chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"};
-  if(whisperLanguage)asrOptions.language=whisperLanguage;
-  const segmentSamples=20*16000,totalSegments=Math.ceil(asrInput.length/segmentSamples),allChunks=[],allTexts=[];
-  previewStatus("المرحلة 3/5: بدأ Whisper تحليل الصوت على "+totalSegments+" مقاطع قصيرة لتفادي تعليق المتصفح…");await yieldToUI();
-  for(let n=0;n<totalSegments;n++){
-   const offset=n*20,segment=asrInput.slice(n*segmentSamples,Math.min((n+1)*segmentSamples,asrInput.length));
-   previewStatus("Whisper: تحليل المقطع "+(n+1)+" من "+totalSegments+" ("+Math.min(seconds,offset+segment.length/16000).toFixed(1)+" / "+seconds.toFixed(1)+" ثانية)…");await yieldToUI();
-   let result=await transcribeWithFallback(tr,segment,asrOptions);
-   let partText=String(result?.text||"").trim();
-   let partChunks=Array.isArray(result?.chunks)?result.chunks:[];
-   if(!partText)partText=partChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
-   if(!partText){
-    previewStatus("Whisper لم يقرأ المقطع "+(n+1)+"؛ إعادة المحاولة مرة واحدة…");await yieldToUI();
-    result=await transcribeWithFallback(tr,segment,{...asrOptions,chunk_length_s:20,stride_length_s:3});
-    partText=String(result?.text||"").trim();
-    partChunks=Array.isArray(result?.chunks)?result.chunks:[];
+  let tr=null,recognized="",chunks=[],sourceCode=sourceChoice;
+  const useSherpa=sourceChoice==="auto"||sourceChoice==="eng_Latn";
+  if(useSherpa){
+   try{
+    const sherpa=await transcribeWithSherpa(audio,seconds);
+    recognized=sherpa.recognized;chunks=sherpa.chunks;sourceCode="eng_Latn";
+    previewStatus("نجح sherpa-onnx في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
+   }catch(sherpaError){
+    console.warn("sherpa-onnx failed; falling back to Whisper",sherpaError);
+    previewStatus("تعذر sherpa-onnx: "+(sherpaError?.message||String(sherpaError))+". جارٍ تشغيل Whisper كخطة احتياطية…");await yieldToUI();
+    stopSherpaWorker("الانتقال إلى Whisper الاحتياطي.");
+    tr=await loadSpeechModel();
+   }
+  }else{
+   previewStatus("اللغة المختارة ليست الإنجليزية؛ جارٍ استخدام Whisper الاحتياطي متعدد اللغات…");await yieldToUI();
+   tr=await loadSpeechModel();
+  }
+  if(!recognized){
+   if(!tr)tr=await loadTransformersModule();
+   const whisperLanguages={eng_Latn:"english",arb_Arab:"arabic",fra_Latn:"french",spa_Latn:"spanish",deu_Latn:"german",tur_Latn:"turkish",jpn_Jpan:"japanese"};
+   const whisperLanguage=whisperLanguages[sourceChoice];
+   const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
+   const asrOptions={chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:"transcribe"};
+   if(whisperLanguage)asrOptions.language=whisperLanguage;
+   const segmentSamples=20*16000,totalSegments=Math.ceil(asrInput.length/segmentSamples),allChunks=[],allTexts=[];
+   previewStatus("Whisper الاحتياطي: تحليل الصوت على "+totalSegments+" مقاطع…");await yieldToUI();
+   for(let n=0;n<totalSegments;n++){
+    const offset=n*20,segment=asrInput.slice(n*segmentSamples,Math.min((n+1)*segmentSamples,asrInput.length));
+    previewStatus("Whisper الاحتياطي: تحليل المقطع "+(n+1)+" من "+totalSegments+"…");await yieldToUI();
+    let result=await transcribeWithFallback(tr,segment,asrOptions);
+    let partText=String(result?.text||"").trim(),partChunks=Array.isArray(result?.chunks)?result.chunks:[];
     if(!partText)partText=partChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();
+    if(!partText){result=await transcribeWithFallback(tr,segment,{...asrOptions,chunk_length_s:20,stride_length_s:3});partText=String(result?.text||"").trim();partChunks=Array.isArray(result?.chunks)?result.chunks:[];if(!partText)partText=partChunks.map(c=>String(c?.text||"").trim()).filter(Boolean).join(" ").trim();}
+    if(partText)allTexts.push(partText);
+    for(const c of partChunks){const t=Array.isArray(c.timestamp)?c.timestamp:null;const a=t&&Number.isFinite(Number(t[0]))?Number(t[0]):NaN;const b=t&&Number.isFinite(Number(t[1]))?Number(t[1]):NaN;allChunks.push({text:String(c.text||"").trim(),start:Number.isFinite(a)&&a>=0?offset+a:NaN,end:Number.isFinite(b)&&b>a?offset+b:NaN});}
+    if(partText){$("recognizedText").value=allTexts.join(" ");previewStatus("Whisper: تم التعرف على كلام من "+(n+1)+" / "+totalSegments+" مقاطع…");}
+    await yieldToUI();
    }
-   if(partText)allTexts.push(partText);
-   for(const c of partChunks){
-    const t=Array.isArray(c.timestamp)?c.timestamp:null;
-    const a=t&&Number.isFinite(Number(t[0]))?Number(t[0]):NaN;
-    const b=t&&Number.isFinite(Number(t[1]))?Number(t[1]):NaN;
-    allChunks.push({text:String(c.text||"").trim(),start:Number.isFinite(a)&&a>=0?offset+a:NaN,end:Number.isFinite(b)&&b>a?offset+b:NaN});
-   }
-   if(partText){$("recognizedText").value=allTexts.join(" ");previewStatus("تم التعرف على كلام من "+(n+1)+" / "+totalSegments+" مقاطع…");}
-   await yieldToUI();
+   recognized=allTexts.join(" ").trim();
+   if(!recognized)throw new Error("لم يتعرف أي محرك على كلام واضح. راجع مستوى الصوت واللغة المختارة.");
+   chunks=allChunks.filter(c=>c.text);
+   if(!chunks.length)chunks=[{text:recognized,start:0,end:seconds}];
+   const valid=chunks.filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start);
+   if(valid.length!==chunks.length){const count=chunks.length;chunks=chunks.map((c,i)=>({...c,start:Number.isFinite(c.start)?c.start:seconds*i/count,end:Number.isFinite(c.end)&&c.end>c.start?c.end:seconds*(i+1)/count}));}
+   sourceCode=sourceChoice==="auto"?detectSpeechLanguage(recognized,"auto"):sourceChoice;
   }
-  const recognized=allTexts.join(" ").trim();
-  if(!recognized)throw new Error("Whisper أنهى تحليل "+totalSegments+" مقاطع لكنه لم يتعرف على كلام. راجع مستوى الصوت واللغة المختارة.");
   $("recognizedText").value=recognized;
-  previewStatus("اكتمل التعرف على الكلام ("+recognized.length+" حرف). جارٍ تجهيز توقيتات الترجمة…");await yieldToUI();
-  let chunks=allChunks.filter(c=>c.text);
-  if(!chunks.length)chunks=[{text:recognized,start:0,end:seconds}];
-  const valid=chunks.filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start);
-  if(valid.length!==chunks.length){
-   const count=chunks.length;
-   chunks=chunks.map((c,i)=>({...c,start:Number.isFinite(c.start)?c.start:seconds*i/count,end:Number.isFinite(c.end)&&c.end>c.start?c.end:seconds*(i+1)/count}));
-  }
-  const sourceCode=sourceChoice==="auto"?detectSpeechLanguage(recognized,"auto"):sourceChoice;
-  previewStatus("المرحلة 4/5: تم التعرف على "+chunks.length+" مقطع. جارٍ تجهيز الترجمة…");await yieldToUI();
+  previewStatus("اكتمل التعرف على الكلام. جارٍ تجهيز نموذج الترجمة…");await yieldToUI();
+  if(!tr)tr=await loadTransformersModule();
   if(sourceCode!==targetCode)await loadTranslationModel(tr);
   const generated=[];
   for(let i=0;i<chunks.length;i++){
    const c=chunks[i],start=Math.max(0,Math.min(seconds,Number(c.start)||0));
-   const end=Math.max(start+0.15,Math.min(seconds,Number(c.end)||seconds));
-   const sourceText=c.text;if(!sourceText)continue;
+   const end=Math.max(start+.15,Math.min(seconds,Number(c.end)||seconds));
+   const sourceText=String(c.text||"").trim();if(!sourceText)continue;
    let translatedText=sourceText;
    if(sourceCode!==targetCode){
     const result=await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
