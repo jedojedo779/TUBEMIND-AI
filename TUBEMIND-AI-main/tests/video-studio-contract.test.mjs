@@ -81,9 +81,11 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
   assert.ok(freeModule.includes("export const sherpaWorkerScript = String.raw"));
   assert.ok(freeEntry.includes("wundr-ai/zipformer-small-librispeech-en-wasm"));
   assert.ok(freeEntry.includes("/sherpa-assets/"));
+  assert.ok(freeEntry.includes('"Cross-Origin-Opener-Policy":"same-origin"'));
+  assert.ok(freeEntry.includes('"Cross-Origin-Embedder-Policy":"require-corp"'));
   assert.ok(freeModule.includes('provider: "cpu"'));
   assert.ok(freeModule.includes("new Worker(workerUrl,{name:"));
-  assert.ok(freeModule.includes('new URL("sherpa-worker.js?build=36-transducer-config",location.href)'));
+  assert.ok(freeModule.includes('new URL("sherpa-worker.js?build=38-coop-coep",location.href)'));
   assert.ok(freeModule.includes("Sherpa WASM API لم يحمّل OfflineRecognizer."));
   assert.ok(freeModule.includes("Do not silently fall back to Whisper for English"));
   assert.ok(freeModule.includes('throw new Error("تعذر تشغيل محرك التعرف على الكلام sherpa-onnx:'));
