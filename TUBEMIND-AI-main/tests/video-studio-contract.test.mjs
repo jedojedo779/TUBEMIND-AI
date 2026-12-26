@@ -87,6 +87,7 @@ test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallb
   assert.ok(freeModule.includes("new Worker(workerUrl,{name:"));
   assert.ok(freeModule.includes('new URL("sherpa-worker.js?build=38-coop-coep",location.href)'));
   assert.ok(freeModule.includes("Sherpa WASM API لم يحمّل OfflineRecognizer."));
-  assert.ok(freeModule.includes("Do not silently fall back to Whisper for English"));
-  assert.ok(freeModule.includes('throw new Error("تعذر تشغيل محرك التعرف على الكلام sherpa-onnx:'));
+  assert.ok(freeModule.includes("activating Whisper fallback"));
+  assert.ok(freeModule.includes("جارٍ التحويل تلقائيًا إلى Whisper كحل احتياطي"));
+  assert.ok(freeModule.includes("tr=await loadSpeechModel()"));
 });
