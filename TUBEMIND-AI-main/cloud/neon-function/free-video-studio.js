@@ -291,7 +291,26 @@ async function makeAsrPipeline(tr,device){
 }
 async function loadTransformersModule(){
  if(!window.__tubemindTransformers)window.__tubemindTransformers=import(MODEL_MODULE);
- return await window.__tubemindTransformers;
+ const tr=await window.__tubemindTransformers;
+ // Transformers.js can remain stuck while creating an ONNX session when its
+ // Cache Storage contains stale/corrupt model files. Clear that cache once for
+ // this app version before the first ASR initialization, then let it repopulate.
+ try{
+  const marker="tubemind-whisper-cache-reset-v1";
+  if(!localStorage.getItem(marker)){
+   previewStatus("إصلاح ذاكرة Whisper القديمة قبل تشغيل المحرك…");await yieldToUI();
+   if(window.caches){
+    const names=await window.caches.keys();
+    const stale=names.filter(name=>name==="transformers-cache"||name.startsWith("transformers-cache-"));
+    await Promise.all(stale.map(name=>window.caches.delete(name)));
+   }
+   localStorage.setItem(marker,"1");
+   previewStatus("تم تنظيف ذاكرة النموذج القديمة. جارٍ تجهيز Whisper من جديد…");await yieldToUI();
+  }
+ }catch(cacheError){
+  console.warn("Could not reset Transformers.js browser cache; continuing with normal initialization",cacheError);
+ }
+ return tr;
 }
 async function loadSpeechModel(){
  previewStatus("المرحلة 1/5: تجهيز مكتبة الذكاء الاصطناعي…");await yieldToUI();
