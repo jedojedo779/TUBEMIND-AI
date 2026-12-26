@@ -607,12 +607,14 @@ async function runAutomaticSubtitles(){
     recognized=sherpa.recognized;chunks=sherpa.chunks;sourceCode="eng_Latn";
     previewStatus("نجح sherpa-onnx في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
    }catch(sherpaError){
-    // Do not silently fall back to Whisper for English: that previously hid
-    // the actual Sherpa failure behind the same WASM/CPU loading screen.
-    // Keep the failure visible so the user gets a real, actionable error.
-    console.error("sherpa-onnx primary ASR failed",sherpaError);
-    stopSherpaWorker("فشل محرك sherpa-onnx.");
-    throw new Error("تعذر تشغيل محرك التعرف على الكلام sherpa-onnx: "+(sherpaError?.message||String(sherpaError)));
+    // Sherpa's WASM package can initialize its recognizer but fail to create
+    // an offline stream on some browser/runtime combinations. Do not block
+    // transcription: switch to the already-supported Whisper pipeline.
+    console.error("sherpa-onnx failed; activating Whisper fallback",sherpaError);
+    stopSherpaWorker("تم التحويل إلى Whisper بعد تعذر إنشاء مسار Sherpa.");
+    previewStatus("تعذر إنشاء مسار الصوت في sherpa-onnx. جارٍ التحويل تلقائيًا إلى Whisper كحل احتياطي…");
+    await yieldToUI();
+    tr=await loadSpeechModel();
    }
   }else{
    previewStatus("اللغة المختارة ليست الإنجليزية؛ جارٍ استخدام Whisper الاحتياطي متعدد اللغات…");await yieldToUI();
