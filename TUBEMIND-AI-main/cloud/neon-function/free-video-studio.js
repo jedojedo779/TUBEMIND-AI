@@ -313,28 +313,20 @@ async function loadSpeechModel(){
    if("initTimeout" in wasm)wasm.initTimeout=90000;
    previewStatus("تهيئة محرك WASM/CPU داخل عامل منفصل لحماية الصفحة من التجمّد…");await yieldToUI();
    try{
-    // First attempt: isolate ONNX in a Worker so model setup does not freeze the page.
+    // Keep ONNX in its proxy Worker. Falling back to direct WASM can block
+    // the browser's main thread and prevent the watchdog/UI from reporting errors.
+    previewStatus("تشغيل Whisper داخل Worker منفصل؛ لن يتم تشغيل WASM على الصفحة الرئيسية…");await yieldToUI();
     try{
-     previewStatus("محاولة تشغيل Whisper داخل Worker…");await yieldToUI();
      asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm-worker";
     }catch(workerError){
-     console.warn("WASM proxy Worker failed; retrying without proxy",workerError);
      asrPipeline=null;
-     // Some hosts block Blob-backed Workers through Content Security Policy.
-     // Fall back to the regular WASM backend and expose the actual failure if it also fails.
-     wasm.proxy=false;
-     previewStatus("تعذر تشغيل Worker؛ تجربة WASM/CPU المباشر كحل احتياطي…");await yieldToUI();
-     try{asrPipeline=await makeAsrPipeline(tr,"wasm");asrBackend="wasm-direct";}
-     catch(directError){
-      const details=[
-       "proxyWorker=false (fallback)",
-       "threads="+String(wasm.numThreads),
-       "crossOriginIsolated="+String(window.crossOriginIsolated),
-       "hardwareConcurrency="+String(navigator.hardwareConcurrency||"unknown"),
-       "workerError="+(workerError?.message||String(workerError))
-      ].join(", ");
-      throw new Error("فشل تشغيل Whisper في المسارين. خطأ WASM المباشر: "+(directError?.message||String(directError))+" | تشخيص: "+details+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));
-     }
+     const details=[
+      "proxyWorker=true (isolated)",
+      "threads="+String(wasm.numThreads),
+      "crossOriginIsolated="+String(window.crossOriginIsolated),
+      "hardwareConcurrency="+String(navigator.hardwareConcurrency||"unknown")
+     ].join(", ");
+     throw new Error("تعذر تهيئة Whisper داخل Worker دون تجميد الصفحة: "+(workerError?.message||String(workerError))+" | تشخيص: "+details+(webgpuError?" | سبب تعذر WebGPU: "+(webgpuError.message||webgpuError):""));
     }
    }catch(e){
     if(e?.message?.includes("فشل تشغيل Whisper في المسارين"))throw e;
