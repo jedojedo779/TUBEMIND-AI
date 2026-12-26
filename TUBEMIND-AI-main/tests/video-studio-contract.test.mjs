@@ -33,6 +33,25 @@ test("subtitle import, modes, and caption rendering are available locally", () =
   }
 });
 
+test("video export prefers real MP4 when natively supported and falls back to WebM", () => {
+  for (const token of [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=avc1.640028,mp4a.40.2',
+    'video/webm;codecs=vp9,opus',
+    'function getExportMime()',
+    'function refreshExportFormat()',
+    'const isMp4=actualMime.toLowerCase().startsWith("video/mp4")',
+    'tubemind-video."+ext',
+    'MP4 (الأولوية)',
+    'WebM — MP4 غير مدعوم في هذا المتصفح'
+  ]) {
+    assert.ok(freeModule.includes(token), "missing MP4/WebM export behavior: " + token);
+    assert.ok(standalone.includes(token), "missing standalone MP4/WebM export behavior: " + token);
+  }
+  assert.ok(freeModule.includes('id="exportFormat"'));
+  assert.ok(standalone.includes('id="exportFormat"'));
+});
+
 test("the free studio has no paid provider or cloud storage dependency", () => {
   assert.ok(index.includes("Paid fal.ai processing is disabled in the free edition"));
   assert.ok(!freeModule.includes("FAL_KEY"));
