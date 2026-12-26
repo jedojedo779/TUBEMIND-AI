@@ -336,7 +336,7 @@ $("exportBtn").onclick=async()=>{
  try{video.currentTime=0;await video.play();render();recorder.start(1000);video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};}catch(e){recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;}
 };
 
-let autoBusy=false,asrPipeline=null,asrBackend="none",translationPipeline=null;
+let autoBusy=false,asrPipeline=null,asrBackend="none",translationPipeline=null,translationModelKind="nllb";
 const MODEL_MODULE="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 async function yieldToUI(){await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));}
 async function makeAsrPipeline(tr,device){
@@ -443,11 +443,32 @@ async function transcribeWithFallback(tr,audio,options){
   return await asrPipeline(audio,options);
  }
 }
-async function loadTranslationModel(tr){
- if(translationPipeline)return;
- previewStatus("تم استخراج الكلام. الآن المرحلة الأخيرة: تحميل نموذج الترجمة لأول مرة؛ قد يستغرق ذلك بعض الوقت…");await yieldToUI();
- translationPipeline=await tr.pipeline("translation","Xenova/nllb-200-distilled-600M",{dtype:"q8",progress_callback:p=>{if(p.status)previewStatus("تحميل نموذج الترجمة: "+p.status+(Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":""));}});
- previewStatus("اكتمل تحميل نموذج الترجمة. جارٍ ترجمة المقاطع…");await yieldToUI();
+async function loadTranslationModel(tr,sourceCode,targetCode){
+  if(translationPipeline)return;
+  // English-to-Arabic uses a dedicated Marian checkpoint rather than the
+  // very large multilingual NLLB model.
+  const isEnglishArabic=sourceCode==="eng_Latn"&&targetCode==="arb_Arab";
+  const modelId=isEnglishArabic?"Xenova/opus-mt-en-ar":"Xenova/nllb-200-distilled-600M";
+  translationModelKind=isEnglishArabic?"opus-en-ar":"nllb";
+  previewStatus(isEnglishArabic?"الكلام الإنجليزي جاهز. جارٍ تحميل نموذج الترجمة الإنجليزي-العربي الأخف…":"الكلام جاهز. جارٍ تحميل نموذج الترجمة متعدد اللغات…");await yieldToUI();
+  let watchdog;
+  try{
+    const create=tr.pipeline("translation",modelId,{
+      dtype:"q8",
+      progress_callback:p=>{
+        if(!p||!p.status)return;
+        const file=p.file||p.name||"";
+        const detail=Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":"";
+        previewStatus("تحميل نموذج الترجمة ("+(isEnglishArabic?"EN→AR":"متعدد اللغات")+"): "+p.status+detail+(file?" • "+String(file).split("/").pop():""));
+      }
+    });
+    translationPipeline=await Promise.race([create,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(new Error("توقف تحميل نموذج الترجمة دون اكتمال خلال 180 ثانية.")),180000);})]);
+  }catch(error){
+    translationPipeline=null;
+    throw new Error("تعذر تجهيز نموذج الترجمة "+modelId+": "+(error?.message||String(error)));
+  }finally{clearTimeout(watchdog);}
+  if(typeof translationPipeline!=="function")throw new Error("تم تنزيل ملفات الترجمة لكن لم يتم إنشاء محرك ترجمة صالح.");
+  previewStatus("اكتمل تحميل نموذج الترجمة. جارٍ ترجمة المقاطع…");await yieldToUI();
 }
 async function extractMono16k(){
  previewStatus("جارٍ استخراج الصوت باستخدام قارئ المتصفح الأصلي…");
@@ -724,7 +745,7 @@ async function runAutomaticSubtitles(){
   $("recognizedText").value=recognized;
   previewStatus("اكتمل التعرف على الكلام. جارٍ تجهيز نموذج الترجمة…");await yieldToUI();
   if(!tr)tr=await loadTransformersModule();
-  if(sourceCode!==targetCode)await loadTranslationModel(tr);
+  if(sourceCode!==targetCode)await loadTranslationModel(tr,sourceCode,targetCode);
   const generated=[];
   for(let i=0;i<chunks.length;i++){
    const c=chunks[i],start=Math.max(0,Math.min(seconds,Number(c.start)||0));
@@ -732,7 +753,7 @@ async function runAutomaticSubtitles(){
    const sourceText=String(c.text||"").trim();if(!sourceText)continue;
    let translatedText=sourceText;
    if(sourceCode!==targetCode){
-    const result=await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
+    const result=translationModelKind==="opus-en-ar"?await translationPipeline(sourceText):await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
     translatedText=String(result?.[0]?.translation_text||"").trim();
     if(!translatedText)throw new Error("نموذج الترجمة لم يُرجع نصًا للمقطع "+(i+1)+". النص الأصلي محفوظ في المربع الأول.");
    }
