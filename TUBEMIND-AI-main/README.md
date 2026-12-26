@@ -1,17 +1,26 @@
 # TUBEMIND AI
 
-**A private, owner-operated AI content production studio.**
+**A free-first video effects studio that runs locally in your browser.**
 
-## Editions
-- **Local edition:** loopback-only dashboard, local Ollama, private local media library, optional Piper and FFmpeg.
-- **Cloud preview:** owner-only Node.js 24 Neon Function on the isolated `tubemind-build-preview` branch, backed by Neon PostgreSQL and a private Neon Object Storage bucket. The scheduled worker is enabled; Workers AI is configured through server-side secrets. The browser dashboard can generate images, Piper voice audio and MP4 renders with FFmpeg.wasm. Keep the dashboard open during browser rendering. See `docs/neon-function-runtime.md`.
-- **Boundaries:** this is still a private preview, not a production YouTube publisher. No YouTube OAuth/upload/scheduling is connected. AI usage may consume Cloudflare Workers AI quota; keep the account on a free plan unless paid usage is explicitly approved.
+## Free video studio
+- Upload a local MP4, MOV, or WebM file without sending it to a server.
+- Apply Anime-inspired, 3D-inspired, Cartoon, Cinematic, Realistic, or Original visual filters.
+- Export WebM at source resolution, 1080p, or 4K, depending on browser and device capability.
+- Import original and translated SRT/VTT subtitle files, select the visible track, and burn captions into the export.
+- Preserve source audio when supported by browser media APIs.
 
-## Principles
-- Private by default; the repository and initial studio are private.
-- Owner approval at every production stage; no automatic external publishing.
-- The upstream `youtube-agent-skill` repository is an immutable reference and is not modified.
-- Free-first: no paid service or usage-based API is activated without explicit approval.
-- Never commit secrets, private channel exports or user media.
+## Important limitations
+- Visual presets are ordinary browser-side filters, not generative AI video-to-video conversion.
+- Automatic transcription and translation are not included; users supply subtitle files.
+- WebM is the supported export format. MP4 export is not promised.
+- 4K output may upscale lower-resolution source footage and does not invent real detail.
+- No API keys, paid video provider, cloud media storage, or bank card are needed for this browser-local studio.
+- Paid fal.ai requests and old hosted video conversion endpoints are disabled.
+
+## Project safety
+- The original project backup remains in `backup/original-2026-12-24`.
+- Active work is isolated on `feature/video-to-video-studio` and its draft pull request.
+- The branch has not been merged or deployed.
+- Never commit provider keys, private media, or account secrets.
 
 See [cloud preview guide](docs/cloud-edition.md), [local media studio](docs/local-media-studio.md), and [security and approvals](docs/security-and-approvals.md).

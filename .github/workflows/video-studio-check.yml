@@ -1,0 +1,40 @@
+name: Video Studio Checks
+
+on:
+  push:
+    branches: [feature/video-to-video-studio]
+  pull_request:
+    branches: [main]
+
+jobs:
+  node-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check server JavaScript syntax
+        run: |
+          node --check TUBEMIND-AI-main/cloud/neon-function/index.mjs
+          node --check TUBEMIND-AI-main/cloud/neon-function/free-video-studio.js
+          node --check TUBEMIND-AI-main/cloud/neon-function/video-studio.js
+      - name: Run video studio contract tests
+        run: node --test TUBEMIND-AI-main/tests/video-studio-contract.test.mjs
+      - name: Validate package manifest
+        run: node -e "JSON.parse(require('node:fs').readFileSync('TUBEMIND-AI-main/cloud/neon-function/package.json','utf8'))"
+      - name: Build isolated free video studio function package
+        run: |
+          mkdir -p /tmp/tubestudio-package
+          cp TUBEMIND-AI-main/cloud/neon-function/free-video-studio.js /tmp/tubestudio-package/free-video-studio.js
+          cp TUBEMIND-AI-main/cloud/neon-function/free-video-studio-entry.mjs /tmp/tubestudio-package/index.mjs
+          cd /tmp/tubestudio-package
+          zip -9 -X -q "$GITHUB_WORKSPACE/tubestudio-function.zip" index.mjs free-video-studio.js
+          unzip -t "$GITHUB_WORKSPACE/tubestudio-function.zip"
+      - name: Upload isolated deployment package
+        uses: actions/upload-artifact@v4
+        with:
+          name: tubestudio-function-package
+          path: tubestudio-function.zip
+          if-no-files-found: error
+          retention-days: 3
