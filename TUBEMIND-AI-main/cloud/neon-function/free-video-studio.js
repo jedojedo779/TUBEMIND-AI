@@ -450,7 +450,14 @@ async function loadTranslationModel(tr,sourceCode,targetCode){
   const isEnglishArabic=sourceCode==="eng_Latn"&&targetCode==="arb_Arab";
   const modelId=isEnglishArabic?"Xenova/opus-mt-en-ar":"Xenova/nllb-200-distilled-600M";
   translationModelKind=isEnglishArabic?"opus-en-ar":"nllb";
-  previewStatus(isEnglishArabic?"الكلام الإنجليزي جاهز. جارٍ تحميل نموذج الترجمة الإنجليزي-العربي الأخف…":"الكلام جاهز. جارٍ تحميل نموذج الترجمة متعدد اللغات…");await yieldToUI();
+  // Run translation ONNX sessions in the runtime proxy worker. Moonshine runs in
+  // its own worker, so this page-level setting avoids blocking the UI while
+  // Marian weights are turned into an executable session.
+  const translationWasm=tr.env?.backends?.onnx?.wasm;
+  if(!translationWasm)throw new Error("بيئة ONNX/WASM غير متاحة لتشغيل نموذج الترجمة.");
+  translationWasm.numThreads=1;
+  translationWasm.proxy=true;
+  previewStatus(isEnglishArabic?"الكلام الإنجليزي جاهز. جارٍ تحميل نموذج الترجمة الإنجليزي-العربي الأخف داخل Worker منفصل…":"الكلام جاهز. جارٍ تحميل نموذج الترجمة متعدد اللغات داخل Worker منفصل…");await yieldToUI();
   let watchdog;
   try{
     const create=tr.pipeline("translation",modelId,{
