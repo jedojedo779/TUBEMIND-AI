@@ -1,3 +1,71 @@
+export const moonshineWorkerScript = String.raw\`"use strict";
+const MODEL_MODULE = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+const MODEL_ID = "onnx-community/moonshine-tiny-ONNX";
+let transcriber = null;
+let loading = null;
+let busy = false;
+function send(type, extra = {}) { self.postMessage({ type, ...extra }); }
+async function loadModel() {
+  if (transcriber) return transcriber;
+  if (loading) return loading;
+  loading = (async () => {
+    let stage = "تحميل مكتبة Transformers.js";
+    try {
+      send("progress", { status: "تحميل مكتبة التعرف Moonshine…" });
+      const tr = await import(MODEL_MODULE);
+      stage = "إعداد ONNX داخل عامل مستقل";
+      const wasm = tr.env?.backends?.onnx?.wasm;
+      if (!wasm) throw new Error("إعداد ONNX WASM غير متاح في هذا الإصدار.");
+      wasm.numThreads = 1;
+      wasm.proxy = false;
+      stage = "تحميل نموذج Moonshine Tiny";
+      send("progress", { status: "تحميل نموذج Moonshine Tiny (نسخة q8) من Hugging Face…" });
+      transcriber = await tr.pipeline("automatic-speech-recognition", MODEL_ID, {
+        dtype: "q8",
+        progress_callback: (p) => {
+          if (p && p.status) send("progress", {
+            status: String(p.status) + (Number.isFinite(p.progress) ? " — " + Math.round(p.progress) + "%" : "")
+          });
+        }
+      });
+      send("model-ready", { model: MODEL_ID });
+      return transcriber;
+    } catch (error) {
+      loading = null;
+      throw new Error("فشل عند مرحلة " + stage + ": " + (error?.message || String(error)));
+    }
+  })();
+  return loading;
+}
+self.onmessage = async (event) => {
+  const m = event.data || {};
+  if (m.type === "load") {
+    try { await loadModel(); }
+    catch (error) { send("fatal", { message: error?.message || String(error) }); }
+    return;
+  }
+  if (m.type !== "transcribe") return;
+  if (busy) { send("result", { id: m.id, error: "محرك Moonshine مشغول بمقطع آخر." }); return; }
+  busy = true;
+  let stage = "التحقق من عينات الصوت";
+  try {
+    const pipe = await loadModel();
+    const samples = new Float32Array(m.audio);
+    if (!samples.length) throw new Error("مقطع الصوت فارغ.");
+    stage = "تحليل الكلام باستخدام Moonshine";
+    send("inference-start", { id: m.id, samples: samples.length });
+    const output = await pipe(samples);
+    stage = "استخراج النص";
+    const text = String(output?.text || "").trim();
+    send("result", { id: m.id, text });
+  } catch (error) {
+    send("result", { id: m.id, error: "فشل عند مرحلة " + stage + ": " + (error?.message || String(error)) });
+  } finally {
+    busy = false;
+  }
+};
+\`;
+
 export const sherpaWorkerScript = String.raw`"use strict";
 const BASE = new URL("sherpa-assets/", self.location.href).href;
 let recognizer = null;
@@ -126,7 +194,7 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="status" id="autoStatus" role="status" aria-live="polite">اختر فيديو، ثم اضغط على زر إنشاء الترجمة التلقائية. ستظهر خطوات التنفيذ هنا.</div>
 <div class="field"><label>النص الذي تم التعرف عليه من صوت الفيديو</label><textarea id="recognizedText" rows="3" readonly placeholder="سيظهر هنا الكلام الذي يسمعه النموذج من الفيديو."></textarea></div>
 <div class="field"><label>الترجمة الناتجة</label><textarea id="generatedText" rows="3" readonly placeholder="ستظهر هنا الترجمة قبل عرضها على الفيديو."></textarea></div>
-<div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. يستخدم sherpa-onnx نموذجًا إنجليزيًا خفيفًا للتعرف على الكلام، مع الرجوع إلى Whisper عند الحاجة أو عند اختيار لغة أخرى. لا يتم رفع ملف الفيديو إلى خادم.</div>
+<div class="info">يعالج المتصفح الصوت محليًا بعد تنزيل النماذج المجانية لأول مرة. يستخدم Moonshine Tiny للتعرف على الكلام الإنجليزي داخل عامل مستقل، ويستخدم Whisper متعدد اللغات للغات الأخرى. لا يتم رفع ملف الفيديو إلى خادم.</div>
 <div class="divider"></div><h3>٤. تصدير الفيديو</h3>
 <div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
 <button class="primary" id="exportBtn" disabled>تصدير الفيديو على جهازي</button><div class="status" id="status">اختر فيديو للبدء. لا تحتاج إلى حساب أو مفاتيح API أو بطاقة بنكية.</div>
@@ -475,59 +543,58 @@ function detectSpeechLanguage(text,choice){
  if(/[àâçéèêëîïôûùüÿœ]/i.test(t)||/\b(le|la|les|des|une|est|avec|bonjour|merci|vous|nous)\b/.test(t))return "fra_Latn";
  return "eng_Latn";
 }
-let sherpaWorker=null,sherpaReadyPromise=null,sherpaRequestId=0;
-const sherpaPending=new Map();
-function stopSherpaWorker(reason){
- if(sherpaWorker){try{sherpaWorker.terminate();}catch(e){}sherpaWorker=null;}
- sherpaReadyPromise=null;
- for(const [id,p] of sherpaPending){clearTimeout(p.timer);p.reject(new Error(reason||"تم إيقاف محرك sherpa-onnx."));}
- sherpaPending.clear();
+let moonshineWorker=null,moonshineReadyPromise=null,moonshineRequestId=0;
+const moonshinePending=new Map();
+function stopMoonshineWorker(reason){
+ if(moonshineWorker){try{moonshineWorker.terminate();}catch(e){}moonshineWorker=null;}
+ moonshineReadyPromise=null;
+ for(const [id,p] of moonshinePending){clearTimeout(p.timer);p.reject(new Error(reason||"تم إيقاف محرك Moonshine."));}
+ moonshinePending.clear();
 }
-function loadSherpaRecognizer(){
- if(sherpaReadyPromise)return sherpaReadyPromise;
- sherpaReadyPromise=new Promise((resolve,reject)=>{
-  // Serve the worker from the same origin. Blob workers are commonly blocked
-  // by restrictive worker-src CSP policies on hosted serverless pages.
-  const workerUrl=new URL("sherpa-worker.js?build=38-coop-coep",location.href);
-  try{sherpaWorker=new Worker(workerUrl,{name:"tubemind-sherpa-asr"});}
-  catch(e){sherpaReadyPromise=null;reject(new Error("المتصفح منع تشغيل عامل sherpa-onnx من نفس الموقع: "+(e?.message||String(e))));return;}
+function loadMoonshineRecognizer(){
+ if(moonshineReadyPromise)return moonshineReadyPromise;
+ moonshineReadyPromise=new Promise((resolve,reject)=>{
+  const workerUrl=new URL("moonshine-worker.js?build=1",location.href);
+  try{moonshineWorker=new Worker(workerUrl,{name:"tubemind-moonshine-asr",type:"module"});}
+  catch(e){moonshineReadyPromise=null;reject(new Error("المتصفح منع تشغيل عامل Moonshine: "+(e?.message||String(e))));return;}
   let settled=false;
   const timer=setTimeout(()=>{
-   if(!settled){settled=true;stopSherpaWorker("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية.");reject(new Error("انتهت مهلة تحميل sherpa-onnx بعد 180 ثانية. تحقق من اتصال ملفات WASM والنموذج."));}
-  },180000);
-  sherpaWorker.onmessage=e=>{
+   if(!settled){settled=true;stopMoonshineWorker("انتهت مهلة تحميل Moonshine.");reject(new Error("انتهت مهلة تحميل نموذج Moonshine بعد 240 ثانية."));}
+  },240000);
+  moonshineWorker.onmessage=e=>{
    const m=e.data||{};
-   if(m.type==="progress"){previewStatus("sherpa-onnx: "+m.status);return;}
-   if(m.type==="log"){console.debug("sherpa-onnx",m.message);return;}
+   if(m.type==="progress"){previewStatus("Moonshine: "+m.status);return;}
+   if(m.type==="inference-start"){previewStatus("Moonshine: بدأ تحليل الصوت فعليًا…");return;}
    if(m.type==="fatal"){
-    if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(m.message);reject(new Error(m.message));}
+    if(!settled){settled=true;clearTimeout(timer);stopMoonshineWorker(m.message);reject(new Error(m.message));}
     return;
    }
-   if(m.type==="ready"){
-    if(!settled){settled=true;clearTimeout(timer);resolve(sherpaWorker);}
+   if(m.type==="model-ready"){
+    if(!settled){settled=true;clearTimeout(timer);resolve(moonshineWorker);}
     return;
    }
    if(m.type==="result"){
-    const p=sherpaPending.get(m.id);if(!p)return;
-    clearTimeout(p.timer);sherpaPending.delete(m.id);
+    const p=moonshinePending.get(m.id);if(!p)return;
+    clearTimeout(p.timer);moonshinePending.delete(m.id);
     if(m.error)p.reject(new Error(m.error));else p.resolve(String(m.text||""));
    }
   };
-  sherpaWorker.onerror=e=>{
-   const reason=e.message||"فشل تحميل ملف sherpa-worker.js أو ملفات WASM التابعة له.";
-   if(!settled){settled=true;clearTimeout(timer);stopSherpaWorker(reason);reject(new Error(reason));}
+  moonshineWorker.onerror=e=>{
+   const reason=e.message||"فشل تحميل moonshine-worker.js أو مكتبة النموذج.";
+   if(!settled){settled=true;clearTimeout(timer);stopMoonshineWorker(reason);reject(new Error(reason));}
   };
+  moonshineWorker.postMessage({type:"load"});
  });
- return sherpaReadyPromise;
+ return moonshineReadyPromise;
 }
-async function transcribeSherpaSegment(samples){
- await loadSherpaRecognizer();
- const id=++sherpaRequestId;
+async function transcribeMoonshineSegment(samples){
+ await loadMoonshineRecognizer();
+ const id=++moonshineRequestId;
  const audio=samples instanceof Float32Array?samples:Float32Array.from(samples);
  return await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{sherpaPending.delete(id);reject(new Error("انتهت مهلة تحليل مقطع الصوت بواسطة sherpa-onnx."));},90000);
-  sherpaPending.set(id,{resolve,reject,timer});
-  sherpaWorker.postMessage({type:"transcribe",id,audio:audio.buffer},[audio.buffer]);
+  const timer=setTimeout(()=>{moonshinePending.delete(id);reject(new Error("انتهت مهلة تحليل مقطع الصوت بواسطة Moonshine."));},120000);
+  moonshinePending.set(id,{resolve,reject,timer});
+  moonshineWorker.postMessage({type:"transcribe",id,audio:audio.buffer},[audio.buffer]);
  });
 }
 function detectSpeechSegments(samples,sampleRate=16000){
@@ -576,20 +643,20 @@ function timedSherpaChunks(text,start,end){
  let cursor=start;
  return groups.map((value,i)=>{const a=cursor,b=i===groups.length-1?end:cursor+(end-start)*weights[i]/total;cursor=b;return{text:value,start:a,end:Math.max(a+.25,b)};});
 }
-async function transcribeWithSherpa(audio,seconds){
+async function transcribeWithMoonshine(audio,seconds){
  const segments=detectSpeechSegments(audio),chunks=[],texts=[];
- previewStatus("sherpa-onnx: تحميل محرك التعرف الإنجليزي وملفاته لأول مرة…");await yieldToUI();
- await loadSherpaRecognizer();
+ previewStatus("Moonshine: تشغيل محرك التعرف الإنجليزي داخل عامل مستقل…");await yieldToUI();
+ await loadMoonshineRecognizer();
  for(let i=0;i<segments.length;i++){
-  const seg=segments[i],a=seg.start/16000,b=seg.end/16000;
-  previewStatus("sherpa-onnx: تحليل الجزء "+(i+1)+" من "+segments.length+" ("+a.toFixed(1)+"–"+b.toFixed(1)+" ثانية)…");await yieldToUI();
-  const text=await transcribeSherpaSegment(audio.slice(seg.start,seg.end));
-  if(text){texts.push(text);chunks.push(...timedSherpaChunks(text,a,Math.min(seconds,b)));}
+  const seg=segments[i],a=seg.start/16000,b=Math.min(seconds,seg.end/16000);
+  previewStatus("Moonshine: تحليل المقطع "+(i+1)+" من "+segments.length+" ("+a.toFixed(1)+"–"+b.toFixed(1)+" ثانية)…");await yieldToUI();
+  const text=await transcribeMoonshineSegment(audio.slice(seg.start,seg.end));
+  if(text){texts.push(text);chunks.push(...timedSherpaChunks(text,a,b));}
   $("recognizedText").value=texts.join(" ");
   await yieldToUI();
  }
  const recognized=texts.join(" ").trim();
- if(!recognized||!chunks.length)throw new Error("محرك sherpa-onnx لم يتعرف على كلام واضح من الصوت.");
+ if(!recognized||!chunks.length)throw new Error("محرك Moonshine لم يتعرف على كلام واضح من الصوت.");
  return{recognized,chunks};
 }
 async function runAutomaticSubtitles(){
@@ -609,26 +676,21 @@ async function runAutomaticSubtitles(){
   const asrInput=peak<0.35?Float32Array.from(audio,x=>Math.max(-1,Math.min(1,(x-mean)*Math.min(12,0.85/Math.max(peak,0.00001))))):Float32Array.from(audio,x=>Math.max(-1,Math.min(1,x-mean)));
   const sourceChoice=$("speechLang").value,targetCode=$("autoTargetLang").value;
   let tr=null,recognized="",chunks=[],sourceCode=sourceChoice;
-  const useSherpa=sourceChoice==="auto"||sourceChoice==="eng_Latn";
-  if(useSherpa){
+  const useMoonshine=sourceChoice==="auto"||sourceChoice==="eng_Latn";
+  if(useMoonshine){
    try{
-    const sherpa=await transcribeWithSherpa(asrInput,seconds);
-    const detected=detectSpeechLanguage(sherpa.recognized,"auto");
-    if(sourceChoice==="auto"&&detected!=="eng_Latn")throw new Error("الصوت لا يبدو إنجليزيًا؛ سيتم استخدام Whisper متعدد اللغات.");
-    recognized=sherpa.recognized;chunks=sherpa.chunks;sourceCode="eng_Latn";
-    previewStatus("نجح sherpa-onnx في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
-   }catch(sherpaError){
-    // Sherpa's WASM package can initialize its recognizer but fail to create
-    // an offline stream on some browser/runtime combinations. Do not block
-    // transcription: switch to the already-supported Whisper pipeline.
-    console.error("sherpa-onnx failed; activating Whisper fallback",sherpaError);
-    stopSherpaWorker("تم التحويل إلى Whisper بعد تعذر إنشاء مسار Sherpa.");
-    previewStatus("تعذر إنشاء مسار الصوت في sherpa-onnx. جارٍ التحويل تلقائيًا إلى Whisper كحل احتياطي…");
-    await yieldToUI();
-    tr=await loadSpeechModel();
+    const moonshine=await transcribeWithMoonshine(asrInput,seconds);
+    const detected=detectSpeechLanguage(moonshine.recognized,"auto");
+    if(sourceChoice==="auto"&&detected!=="eng_Latn")throw new Error("النص الناتج لا يبدو إنجليزيًا؛ سيتم استخدام Whisper متعدد اللغات.");
+    recognized=moonshine.recognized;chunks=moonshine.chunks;sourceCode="eng_Latn";
+    previewStatus("نجح Moonshine في التعرف على "+recognized.length+" حرفًا. جارٍ تجهيز الترجمة…");await yieldToUI();
+   }catch(moonshineError){
+    console.error("Moonshine ASR failed",moonshineError);
+    stopMoonshineWorker("تم إيقاف Moonshine بعد فشل التعرف.");
+    throw new Error("تعذر التعرف على الكلام باستخدام Moonshine: "+(moonshineError?.message||String(moonshineError))+" — لم يتم الرجوع تلقائيًا إلى Whisper حتى لا نكرر التعليق السابق.");
    }
   }else{
-   previewStatus("اللغة المختارة ليست الإنجليزية؛ جارٍ استخدام Whisper الاحتياطي متعدد اللغات…");await yieldToUI();
+   previewStatus("اللغة المختارة ليست الإنجليزية؛ جارٍ استخدام Whisper متعدد اللغات…");await yieldToUI();
    tr=await loadSpeechModel();
   }
   if(!recognized){
