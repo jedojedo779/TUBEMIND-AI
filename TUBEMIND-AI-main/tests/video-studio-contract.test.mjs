@@ -75,33 +75,26 @@ test("Whisper WASM stays isolated and never falls back to blocking the main thre
   assert.ok(freeModule.includes("تعذر تهيئة Whisper داخل Worker دون تجميد الصفحة"));
 });
 
-test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallback", () => {
+test("Moonshine Tiny runs English ASR in a dedicated worker with explicit ready and result messages", () => {
   for (const token of [
-    "sherpa-assets/",
-    "modelType: \"transducer\"",
-    "OfflineRecognizer",
-    "sherpa-onnx-wasm-main-asr-small.js",
-    "transcribeWithSherpa",
+    "onnx-community/moonshine-tiny-ONNX",
+    "automatic-speech-recognition",
+    "wasm.proxy = false",
+    'send("model-ready"',
+    'send("inference-start"',
+    'send("result"',
+    "await pipe(samples)",
+    "transcribeWithMoonshine",
     "detectSpeechSegments",
     "timedSherpaChunks",
-    "stopSherpaWorker",
-    "locateFile: (path) => BASE + path",
-    'new URL("sherpa-assets/", self.location.href)',
-    "Whisper الاحتياطي",
-    "loadSpeechModel()"
+    'new URL("moonshine-worker.js?build=1",location.href)',
+    'type:"module"',
+    "Moonshine: بدأ تحليل الصوت فعليًا"
   ]) {
-    assert.ok(freeModule.includes(token), "missing sherpa ASR integration: " + token);
+    assert.ok(freeModule.includes(token), "missing Moonshine ASR integration: " + token);
   }
-  assert.ok(freeModule.includes("export const sherpaWorkerScript = String.raw"));
-  assert.ok(freeEntry.includes("wundr-ai/zipformer-small-librispeech-en-wasm"));
-  assert.ok(freeEntry.includes("/sherpa-assets/"));
-  assert.ok(freeEntry.includes('"Cross-Origin-Opener-Policy":"same-origin"'));
-  assert.ok(freeEntry.includes('"Cross-Origin-Embedder-Policy":"require-corp"'));
-  assert.ok(freeModule.includes('provider: "cpu"'));
-  assert.ok(freeModule.includes("new Worker(workerUrl,{name:"));
-  assert.ok(freeModule.includes('new URL("sherpa-worker.js?build=38-coop-coep",location.href)'));
-  assert.ok(freeModule.includes("Sherpa WASM API لم يحمّل OfflineRecognizer."));
-  assert.ok(freeModule.includes("activating Whisper fallback"));
-  assert.ok(freeModule.includes("جارٍ التحويل تلقائيًا إلى Whisper كحل احتياطي"));
-  assert.ok(freeModule.includes("tr=await loadSpeechModel()"));
+  assert.ok(freeEntry.includes("moonshineWorkerScript"));
+  assert.ok(freeEntry.includes("/moonshine-worker.js"));
+  assert.ok(freeModule.includes("Whisper متعدد اللغات"));
+  assert.ok(freeModule.includes("تعذر التعرف على الكلام باستخدام Moonshine"));
 });
