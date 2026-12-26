@@ -61,6 +61,13 @@ test("embedded browser JavaScript parses successfully", () => {
   assert.doesNotThrow(() => new Script(freeModule.slice(start, end)));
 });
 
+test("Whisper WASM stays isolated and never falls back to blocking the main thread", () => {
+  assert.ok(freeModule.includes("تشغيل Whisper داخل Worker منفصل؛ لن يتم تشغيل WASM على الصفحة الرئيسية"));
+  assert.ok(freeModule.includes("proxyWorker=true (isolated)"));
+  assert.ok(!freeModule.includes("wasm.proxy=false"));
+  assert.ok(freeModule.includes("تعذر تهيئة Whisper داخل Worker دون تجميد الصفحة"));
+});
+
 test("sherpa-onnx WASM is the primary English ASR with Whisper retained as fallback", () => {
   for (const token of [
     "sherpa-assets/",
