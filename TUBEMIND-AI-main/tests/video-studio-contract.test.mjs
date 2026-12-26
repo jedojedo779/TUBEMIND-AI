@@ -61,6 +61,13 @@ test("embedded browser JavaScript parses successfully", () => {
   assert.doesNotThrow(() => new Script(freeModule.slice(start, end)));
 });
 
+test("stale Transformers.js browser cache is cleared once before Whisper initialization", () => {
+  assert.ok(freeModule.includes("tubemind-whisper-cache-reset-v1"));
+  assert.ok(freeModule.includes('name==="transformers-cache"||name.startsWith("transformers-cache-")'));
+  assert.ok(freeModule.includes("window.caches.delete(name)"));
+  assert.ok(freeModule.includes("إصلاح ذاكرة Whisper القديمة قبل تشغيل المحرك"));
+});
+
 test("Whisper WASM stays isolated and never falls back to blocking the main thread", () => {
   assert.ok(freeModule.includes("تشغيل Whisper داخل Worker منفصل؛ لن يتم تشغيل WASM على الصفحة الرئيسية"));
   assert.ok(freeModule.includes("proxyWorker=true (isolated)"));
