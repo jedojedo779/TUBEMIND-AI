@@ -68,7 +68,7 @@ test("the UI clearly discloses output and quality limitations", () => {
 });
 
 test("automatic local speech recognition and translation are wired into the studio", () => {
-  for (const token of ["automatic-speech-recognition", "Xenova/whisper-tiny", "dtype:device===\"webgpu\"?\"fp16\":\"q8\"", "Xenova/nllb-200-distilled-600M", "Xenova/opus-mt-en-ar", 'dtype:"q8"', "translationModelKind===\"opus-en-ar\"?", "autoTranslateBtn", "speechLang", "autoTargetLang", "translated=generated"]) {
+  for (const token of ["automatic-speech-recognition", "Xenova/whisper-tiny", "dtype:device===\"webgpu\"?\"fp16\":\"q8\"", "Xenova/nllb-200-distilled-600M", "Xenova/opus-mt-en-ar", 'dtype:"q8"', "translationModelKind=isEnglishArabic?\"opus-en-ar\":isArabicEnglish?\"opus-ar-en-fast\":\"nllb\"", "autoTranslateBtn", "speechLang", "autoTargetLang", "translated=generated"]) {
     assert.ok(freeModule.includes(token), "missing automatic translation feature: " + token);
   }
 });
