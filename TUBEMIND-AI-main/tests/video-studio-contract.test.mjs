@@ -73,6 +73,14 @@ test("automatic local speech recognition and translation are wired into the stud
   }
 });
 
+test("Arabic-to-English uses a dedicated optimized OPUS model instead of multilingual NLLB", () => {
+  assert.ok(freeModule.includes('sourceCode==="arb_Arab"&&targetCode==="eng_Latn"'));
+  assert.ok(freeModule.includes('"OptimaMT/ar-en"'));
+  assert.ok(freeModule.includes('disable_quant_qdq:"1"'));
+  assert.ok(freeModule.includes('translationModelKind==="opus-ar-en-fast"'));
+  assert.ok(freeModule.includes('translationModelKind==="opus-en-ar"||translationModelKind==="opus-ar-en-fast"?await translationPipeline(sourceText):'));
+});
+
 test("embedded browser JavaScript parses successfully", () => {
   const start = freeModule.indexOf("<script>") + "<script>".length;
   const end = freeModule.indexOf("</script>", start);
