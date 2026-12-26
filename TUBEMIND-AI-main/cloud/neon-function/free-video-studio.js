@@ -487,8 +487,9 @@ async function loadTranslationModel(tr,sourceCode,targetCode){
   // English-to-Arabic uses a dedicated Marian checkpoint rather than the
   // very large multilingual NLLB model.
   const isEnglishArabic=sourceCode==="eng_Latn"&&targetCode==="arb_Arab";
-  const modelId=isEnglishArabic?"Xenova/opus-mt-en-ar":"Xenova/nllb-200-distilled-600M";
-  translationModelKind=isEnglishArabic?"opus-en-ar":"nllb";
+  const isArabicEnglish=sourceCode==="arb_Arab"&&targetCode==="eng_Latn";
+  const modelId=isEnglishArabic?"Xenova/opus-mt-en-ar":isArabicEnglish?"OptimaMT/ar-en":"Xenova/nllb-200-distilled-600M";
+  translationModelKind=isEnglishArabic?"opus-en-ar":isArabicEnglish?"opus-ar-en-fast":"nllb";
   // Run translation ONNX sessions in the runtime proxy worker. Moonshine runs in
   // its own worker, so this page-level setting avoids blocking the UI while
   // Marian weights are turned into an executable session.
@@ -496,16 +497,19 @@ async function loadTranslationModel(tr,sourceCode,targetCode){
   if(!translationWasm)throw new Error("بيئة ONNX/WASM غير متاحة لتشغيل نموذج الترجمة.");
   translationWasm.numThreads=1;
   translationWasm.proxy=true;
-  previewStatus(isEnglishArabic?"الكلام الإنجليزي جاهز. جارٍ تحميل نموذج الترجمة الإنجليزي-العربي الأخف داخل Worker منفصل…":"الكلام جاهز. جارٍ تحميل نموذج الترجمة متعدد اللغات داخل Worker منفصل…");await yieldToUI();
+  const modelLabel=isEnglishArabic?"EN→AR":isArabicEnglish?"AR→EN":"متعدد اللغات";
+  previewStatus("الكلام جاهز. جارٍ تحميل نموذج الترجمة ("+modelLabel+") داخل Worker منفصل…");await yieldToUI();
   let watchdog;
   try{
+    const pipelineOptions={dtype:"q8"};
+    if(isArabicEnglish)pipelineOptions.session_options={extra:{session:{disable_quant_qdq:"1"}}};
     const create=tr.pipeline("translation",modelId,{
-      dtype:"q8",
+      ...pipelineOptions,
       progress_callback:p=>{
         if(!p||!p.status)return;
         const file=p.file||p.name||"";
         const detail=Number.isFinite(p.progress)?" — "+Math.round(p.progress)+"%":"";
-        previewStatus("تحميل نموذج الترجمة ("+(isEnglishArabic?"EN→AR":"متعدد اللغات")+"): "+p.status+detail+(file?" • "+String(file).split("/").pop():""));
+        previewStatus("تحميل نموذج الترجمة ("+modelLabel+"): "+p.status+detail+(file?" • "+String(file).split("/").pop():""));
       }
     });
     translationPipeline=await Promise.race([create,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(new Error("توقف تحميل نموذج الترجمة دون اكتمال خلال 180 ثانية.")),180000);})]);
@@ -799,7 +803,7 @@ async function runAutomaticSubtitles(){
    const sourceText=String(c.text||"").trim();if(!sourceText)continue;
    let translatedText=sourceText;
    if(sourceCode!==targetCode){
-    const result=translationModelKind==="opus-en-ar"?await translationPipeline(sourceText):await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
+    const result=translationModelKind==="opus-en-ar"||translationModelKind==="opus-ar-en-fast"?await translationPipeline(sourceText):await translationPipeline(sourceText,{src_lang:sourceCode,tgt_lang:targetCode});
     translatedText=String(result?.[0]?.translation_text||"").trim();
     if(!translatedText)throw new Error("نموذج الترجمة لم يُرجع نصًا للمقطع "+(i+1)+". النص الأصلي محفوظ في المربع الأول.");
    }
