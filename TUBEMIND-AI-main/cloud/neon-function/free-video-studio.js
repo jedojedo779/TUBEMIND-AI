@@ -1,4 +1,4 @@
-export const moonshineWorkerScript = String.raw\`"use strict";
+export const moonshineWorkerScript = String.raw`"use strict";
 const MODEL_MODULE = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 const MODEL_ID = "onnx-community/moonshine-tiny-ONNX";
 let transcriber = null;
@@ -64,7 +64,7 @@ self.onmessage = async (event) => {
     busy = false;
   }
 };
-\`;
+`;
 
 export const sherpaWorkerScript = String.raw`"use strict";
 const BASE = new URL("sherpa-assets/", self.location.href).href;
