@@ -44,9 +44,9 @@ input[type=text],select,textarea{width:100%;background:#0c1422;color:var(--text)
 <div class="subtools"><button class="secondary" id="toggleSubs">إخفاء / إظهار الترجمة</button><button class="secondary" id="clearSubs">مسح ملفات الترجمة</button></div>
 <div class="info">يمكنك تحميل ملفات SRT/VTT جاهزة. لا يتم إنشاء تفريغ صوتي أو ترجمة آلية في هذه النسخة المجانية؛ يمكنك استخدام ملفات الترجمة الموجودة لديك.</div>
 <div class="divider"></div><h3>٤. تصدير الفيديو</h3>
-<div class="row"><span class="muted">صيغة التصدير</span><b>WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
+<div class="row"><span class="muted">صيغة التصدير</span><b id="exportFormat">MP4 إن كان مدعومًا، وإلا WebM</b></div><div class="row"><span class="muted">الصوت الأصلي</span><b>يُحافظ عليه عند دعم المتصفح</b></div>
 <button class="primary" id="exportBtn" disabled>تصدير الفيديو على جهازي</button><div class="status" id="status">اختر فيديو للبدء. لا تحتاج إلى حساب أو مفاتيح API أو بطاقة بنكية.</div>
-<div id="result" class="hidden"><h3>الفيديو الناتج</h3><video id="outputVideo" controls playsinline style="width:100%;border-radius:12px"></video><div class="subtools"><a id="downloadLink" class="secondary" download="tubemind-free-video.webm" style="text-decoration:none">تنزيل WebM</a></div></div>
+<div id="result" class="hidden"><h3>الفيديو الناتج</h3><video id="outputVideo" controls playsinline style="width:100%;border-radius:12px"></video><div class="subtools"><a id="downloadLink" class="secondary" download="tubemind-video.mp4" style="text-decoration:none">تنزيل الفيديو</a></div></div>
 </section></div></main>
 <script>
 (()=> {
@@ -104,20 +104,59 @@ $("originalSubs").addEventListener("change",()=>readSub($("originalSubs"),"origi
 $("translatedSubs").addEventListener("change",()=>readSub($("translatedSubs"),"translated").then(update));
 $("toggleSubs").onclick=()=>{showSubs=!showSubs;$("toggleSubs").textContent=showSubs?"إخفاء الترجمة":"إظهار الترجمة";update();};
 $("clearSubs").onclick=()=>{original=[];translated=[];$("originalSubs").value="";$("translatedSubs").value="";update();};
+function getExportMime(){
+ if(typeof MediaRecorder==="undefined")return null;
+ const candidates=[
+  {mime:"video/mp4;codecs=avc1.42E01E,mp4a.40.2",ext:"mp4",label:"MP4"},
+  {mime:"video/mp4;codecs=avc1.640028,mp4a.40.2",ext:"mp4",label:"MP4"},
+  {mime:"video/mp4",ext:"mp4",label:"MP4"},
+  {mime:"video/webm;codecs=vp9,opus",ext:"webm",label:"WebM"},
+  {mime:"video/webm;codecs=vp8,opus",ext:"webm",label:"WebM"},
+  {mime:"video/webm",ext:"webm",label:"WebM"}
+ ];
+ return candidates.find(x=>MediaRecorder.isTypeSupported(x.mime))||null;
+}
+function refreshExportFormat(){
+ const format=getExportMime();
+ const el=$("exportFormat");
+ if(el)el.textContent=format?(format.ext==="mp4"?"MP4 (الأولوية) — مدعوم":"WebM — MP4 غير مدعوم في هذا المتصفح"):"لا يوجد ترميز فيديو مدعوم";
+}
+refreshExportFormat();
 $("exportBtn").onclick=async()=>{
  if(!file||recording)return;const d=dimensions();if(d.w<2||d.h<2)return;
+ const format=getExportMime();
+ if(!format){$("status").textContent="هذا المتصفح لا يوفر ترميز MP4 أو WebM عبر MediaRecorder. جرّب Edge أو Chrome محدثًا.";return;}
  const out=document.createElement("canvas");out.width=d.w;out.height=d.h;const octx=out.getContext("2d");
  const stream=out.captureStream(30),media=video.captureStream?video.captureStream():null;
  if(media){for(const track of media.getAudioTracks())stream.addTrack(track);}
- const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(x=>MediaRecorder.isTypeSupported(x));
- if(!mime){$("status").textContent="المتصفح لا يدعم تصدير WebM. جرّب Chrome أو Edge محدثًا.";return;}
- const chunks=[];let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:d.w>=3840?18000000:d.w>=1920?9000000:4500000});}catch(e){$("status").textContent="تعذر بدء التصدير: "+e.message;return;}
- recording=true;$("exportBtn").disabled=true;$("status").textContent="جارٍ تصدير الفيديو محليًا… اترك الصفحة مفتوحة حتى ينتهي.";
+ const chunks=[];let recorder;try{recorder=new MediaRecorder(stream,{mimeType:format.mime,videoBitsPerSecond:d.w>=3840?18000000:d.w>=1920?9000000:4500000});}catch(e){stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر بدء تصدير "+format.label+": "+e.message;return;}
+ recording=true;$("exportBtn").disabled=true;$("status").textContent="جارٍ تصدير الفيديو بصيغة "+format.label+" محليًا… اترك الصفحة مفتوحة حتى ينتهي.";
  let drawId=0;const render=()=>{if(video.readyState>=2)draw(octx,true);if(recording)drawId=requestAnimationFrame(render);};
  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
- recorder.onerror=e=>{$("status").textContent="حدث خطأ أثناء التصدير.";recording=false;$("exportBtn").disabled=false;};
- recorder.onstop=()=>{cancelAnimationFrame(drawId);recording=false;stream.getTracks().forEach(t=>t.stop());if(outputUrl)URL.revokeObjectURL(outputUrl);const blob=new Blob(chunks,{type:mime});outputUrl=URL.createObjectURL(blob);$("outputVideo").src=outputUrl;$("downloadLink").href=outputUrl;$("result").classList.remove("hidden");$("status").textContent="اكتمل التصدير. حجم الملف: "+(blob.size/1024/1024).toFixed(1)+" MB";$("exportBtn").disabled=false;};
- try{video.currentTime=0;await video.play();render();recorder.start(1000);video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};}catch(e){recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;}
+ recorder.onerror=e=>{cancelAnimationFrame(drawId);recording=false;stream.getTracks().forEach(t=>t.stop());$("status").textContent="حدث خطأ أثناء تصدير الفيديو."; $("exportBtn").disabled=false;};
+ recorder.onstop=()=>{
+  cancelAnimationFrame(drawId);recording=false;stream.getTracks().forEach(t=>t.stop());
+  if(outputUrl)URL.revokeObjectURL(outputUrl);
+  const actualMime=recorder.mimeType||format.mime;
+  const isMp4=actualMime.toLowerCase().startsWith("video/mp4");
+  const ext=isMp4?"mp4":"webm",label=isMp4?"MP4":"WebM";
+  const blob=new Blob(chunks,{type:actualMime});outputUrl=URL.createObjectURL(blob);
+  $("outputVideo").src=outputUrl;$("downloadLink").href=outputUrl;
+  $("downloadLink").download="tubemind-video."+ext;
+  $("downloadLink").textContent="تنزيل "+label;
+  $("result").classList.remove("hidden");
+  $("status").textContent="اكتمل التصدير بصيغة "+label+". حجم الملف: "+(blob.size/1024/1024).toFixed(1)+" MB";
+  $("exportBtn").disabled=false;
+ };
+ try{
+  video.pause();video.currentTime=0;await new Promise(resolve=>{if(video.readyState>=2)resolve();else video.addEventListener("seeked",resolve,{once:true});});
+  await video.play();render();recorder.start(1000);
+  video.onended=()=>{if(recorder.state!=="inactive")recorder.stop();video.onended=null;};
+ }catch(e){
+  recording=false;$("exportBtn").disabled=false;stream.getTracks().forEach(t=>t.stop());
+  if(recorder.state!=="inactive")try{recorder.stop();}catch(_){}
+  $("status").textContent="تعذر تشغيل الفيديو للتصدير: "+e.message;
+ }
 };
 window.addEventListener("beforeunload",()=>{cancelAnimationFrame(raf);if(outputUrl)URL.revokeObjectURL(outputUrl);});
 })();
